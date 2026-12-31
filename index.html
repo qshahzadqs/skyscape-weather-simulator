@@ -194,156 +194,124 @@
     Show HUD (H)
   </button>
 
-  <!-- TOP HUD CONTAINER (Responsive: stacks cleanly on mobile, split left/right on desktop) -->
-  <div class="hud-element fixed top-2.5 left-2.5 right-2.5 sm:top-3.5 sm:left-3.5 sm:right-3.5 z-20 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2 pointer-events-none">
+  <!-- TOP HUD: Clean Temperature-First Weather Widget + Minimal Action Bar -->
+  <div class="hud-element fixed top-3 left-3 right-3 sm:top-5 sm:left-5 sm:right-5 z-20 flex items-start justify-between gap-3 pointer-events-none">
 
-    <!-- TOP-LEFT: Brand, Country/City Selector, Search & View Mode Switcher -->
-    <aside class="pointer-events-auto w-full sm:w-[21.5rem] shrink-0">
-      <div class="glass rounded-2xl p-2.5 sm:p-3 space-y-2">
-        <!-- Brand + Live Indicator + Mobile Toggle -->
-        <div class="flex items-center justify-between gap-2">
-          <div class="flex items-center gap-1.5 min-w-0">
-            <span class="w-2 h-2 rounded-full bg-sky-400 shadow-[0_0_8px_#38bdf8] shrink-0"></span>
-            <span class="text-xs font-bold tracking-wider uppercase text-white">SkyScape</span>
-            <span id="ui-source-pill" class="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-200 border border-amber-400/30 whitespace-nowrap">Offline</span>
-          </div>
-          <div class="flex items-center gap-1">
-            <button id="btn-geolocate" title="Use my current location" aria-label="Use my current location" class="text-[10px] text-slate-300 hover:text-white px-2 py-0.5 rounded-lg bg-white/5 hover:bg-white/10 transition flex items-center gap-1">
-              <svg class="w-3 h-3 text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg>
-              <span class="hidden sm:inline">Near Me</span>
-            </button>
-            <button id="btn-reset-view" title="Reset Camera / Parallax" class="text-[10px] text-slate-300 hover:text-white px-2 py-0.5 rounded-lg bg-white/5 hover:bg-white/10 transition">Reset</button>
-            <button id="btn-collapse-left" title="Collapse / Expand selector" aria-label="Collapse selector" class="sm:hidden text-[10px] text-slate-300 hover:text-white px-1.5 py-0.5 rounded-lg bg-white/5">▾</button>
+    <!-- TOP-LEFT: Hero Weather Widget & Collapsible Location Picker -->
+    <aside class="pointer-events-auto relative max-w-[calc(100vw-1.5rem)] sm:max-w-sm">
+      <div class="glass rounded-3xl px-4 py-3.5 sm:px-5 sm:py-4">
+        <!-- Location Trigger Row -->
+        <div class="flex items-center justify-between gap-3">
+          <button id="btn-location-picker" aria-label="Change city or landmark" class="flex items-center gap-1.5 text-left group min-w-0">
+            <span id="ui-source-dot" title="Weather source" class="w-2 h-2 rounded-full bg-amber-400 shrink-0"></span>
+            <span id="ui-location-title" class="text-xs sm:text-sm font-semibold text-white truncate group-hover:text-sky-200 transition">Oshawa · Parkwood Estate</span>
+            <svg class="w-3.5 h-3.5 text-slate-300 group-hover:text-white shrink-0 transition" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+          <span id="ui-local-time" class="text-xs font-medium text-slate-300 tabular shrink-0">12:00</span>
+        </div>
+
+        <!-- Hero Temperature + Condition -->
+        <div class="flex items-center gap-3.5 mt-2">
+          <span id="ui-temp" class="text-6xl sm:text-7xl font-extralight tracking-tighter tabular leading-none text-white drop-shadow-[0_2px_14px_rgba(0,0,0,0.45)]">-1°C</span>
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <span id="ui-cond-icon" class="text-2xl sm:text-3xl leading-none">☁️</span>
+              <span id="ui-condition" class="text-sm sm:text-base font-medium text-sky-100 truncate">Mostly Cloudy</span>
+            </div>
+            <div class="text-xs text-slate-300 mt-1 tabular">
+              Feels <span id="ui-feels" class="text-white font-medium">-5°C</span>
+              <span class="mx-1 text-white/30">·</span>
+              <span id="ui-date-label">Today</span>
+            </div>
           </div>
         </div>
 
-        <div id="left-panel-body" class="space-y-2">
-          <!-- Dual Background Mode Switcher -->
-          <div class="grid grid-cols-2 gap-1 bg-white/5 p-0.5 rounded-xl border border-white/10">
-            <button id="mode-photo-btn" class="rounded-lg py-1.5 text-[11px] font-semibold bg-sky-500/35 text-white border border-sky-400/50 transition">Real Photo + 3D</button>
-            <button id="mode-3d-btn" class="rounded-lg py-1.5 text-[11px] font-semibold text-slate-300 hover:text-white border border-transparent transition">Full 3D Scene</button>
-          </div>
+        <!-- Subtle 1-Line Weather Summary -->
+        <div class="flex items-center gap-3 mt-2.5 pt-2 border-t border-white/10 text-[11px] text-slate-300 tabular">
+          <span>Wind <strong id="ui-wind" class="text-white font-medium">26</strong> km/h</span>
+          <span class="text-white/25">·</span>
+          <span>Humidity <strong id="ui-humidity" class="text-white font-medium">74%</strong></span>
+        </div>
+      </div>
 
-          <!-- Synced Country & City Dropdowns -->
-          <div class="grid grid-cols-2 sm:grid-cols-1 gap-1.5">
-            <select id="country-select" aria-label="Select country" class="glass-select w-full rounded-xl px-2.5 py-1.5 text-xs font-medium"></select>
-            <select id="city-select" aria-label="Select city and landmark" class="glass-select w-full rounded-xl px-2.5 py-1.5 text-xs font-medium"></select>
+      <!-- Collapsible Location Picker Popover -->
+      <div id="location-popover" class="hidden absolute left-0 top-full mt-2 w-72 sm:w-80 glass-strong rounded-2xl p-3 space-y-2.5 z-40">
+        <div class="relative">
+          <div class="flex items-center gap-1.5 bg-white/5 border border-white/12 rounded-xl px-2.5 py-1.5">
+            <svg class="w-3.5 h-3.5 text-slate-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            <input id="city-search-input" type="text" placeholder="Search any city on Earth..." autocomplete="off" aria-label="Search any city on Earth"
+              class="bg-transparent text-xs text-white placeholder-slate-400 outline-none w-full" />
           </div>
-
-          <!-- Global Geocoding Search -->
-          <div class="relative">
-            <div class="flex items-center gap-1.5 bg-white/5 border border-white/12 rounded-xl px-2.5 py-1.5">
-              <svg class="w-3.5 h-3.5 text-slate-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-              <input id="city-search-input" type="text" placeholder="Search any city on Earth..." autocomplete="off" aria-label="Search any city on Earth"
-                class="bg-transparent text-xs text-white placeholder-slate-400 outline-none w-full" />
-            </div>
-            <div id="city-search-dropdown" class="hidden absolute left-0 right-0 top-full mt-1 glass-strong rounded-xl overflow-hidden z-50 max-h-56 overflow-y-auto"></div>
-          </div>
-
-          <!-- Photo Angle Cycler + Custom Upload (visible in Real Photo mode) -->
-          <div id="photo-controls-row" class="flex items-center justify-between gap-1.5 pt-0.5">
-            <div class="flex items-center gap-1 bg-white/5 border border-white/10 rounded-xl px-1.5 py-1 flex-1 min-w-0">
-              <button id="btn-photo-prev" title="Previous Photo Angle" aria-label="Previous photo angle" class="p-0.5 rounded hover:bg-white/15 text-slate-200 disabled:opacity-30">
-                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg>
-              </button>
-              <span id="ui-photo-status" class="text-[10px] text-sky-100 font-medium truncate flex-1 text-center tabular">Loading photo…</span>
-              <button id="btn-photo-next" title="Next Photo Angle" aria-label="Next photo angle" class="p-0.5 rounded hover:bg-white/15 text-slate-200 disabled:opacity-30">
-                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg>
-              </button>
-            </div>
-            <label for="upload-photo-input" title="Upload your own background photo" class="cursor-pointer bg-white/10 hover:bg-white/20 border border-white/15 rounded-xl px-2.5 py-1 text-[10px] font-semibold text-white whitespace-nowrap transition">
-              + Photo
-            </label>
-            <input id="upload-photo-input" type="file" accept="image/*" class="hidden" />
-          </div>
+          <div id="city-search-dropdown" class="hidden absolute left-0 right-0 top-full mt-1 glass-strong rounded-xl overflow-hidden z-50 max-h-56 overflow-y-auto"></div>
+        </div>
+        <div class="grid grid-cols-1 gap-1.5">
+          <select id="country-select" aria-label="Select country" class="glass-select w-full rounded-xl px-2.5 py-1.5 text-xs font-medium"></select>
+          <select id="city-select" aria-label="Select city and landmark" class="glass-select w-full rounded-xl px-2.5 py-1.5 text-xs font-medium"></select>
+        </div>
+        <div class="flex items-center justify-between pt-0.5">
+          <button id="btn-geolocate" class="text-[11px] text-sky-300 hover:text-sky-200 flex items-center gap-1 font-medium">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg>
+            Use my location
+          </button>
+          <button id="btn-close-location" class="text-[11px] text-slate-400 hover:text-white">Done</button>
         </div>
       </div>
     </aside>
 
-    <!-- TOP-RIGHT: Action Toolbar, Telemetry Card & Sandbox Drawer -->
-    <aside class="pointer-events-auto flex flex-col items-end gap-2 w-full sm:w-auto">
-      <!-- Action Toolbar + Mobile Compact Telemetry -->
-      <div class="flex items-center justify-between sm:justify-end gap-1.5 w-full sm:w-auto">
-        <!-- Mobile Compact Telemetry Pill -->
-        <div class="flex sm:hidden items-center gap-2.5 glass rounded-xl px-3 py-1.5">
-          <span id="ui-mobile-icon" class="text-lg leading-none">☁️</span>
-          <span id="ui-mobile-temp" class="text-2xl font-light tracking-tight tabular leading-none text-white">-1°C</span>
-          <span class="text-white/30">·</span>
-          <span id="ui-mobile-time" class="text-xs text-slate-300 tabular">12:00</span>
-        </div>
-
-        <div class="flex items-center gap-1 flex-wrap justify-end">
-          <button id="btn-drawer" class="glass rounded-xl px-2.5 py-1.5 text-[11px] font-semibold hover:bg-white/15 transition flex items-center gap-1.5">
-            <span id="mode-dot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
-            <span id="drawer-btn-label">Controls</span>
-          </button>
-          <button id="btn-audio" title="Toggle Weather Soundscape" aria-label="Toggle weather soundscape" class="glass rounded-xl p-1.5 hover:bg-white/15 transition text-slate-300">
-            <svg id="icon-audio-off" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 5L6 9H2v6h4l5 4V5z"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
-            <svg id="icon-audio-on" class="w-4 h-4 hidden text-sky-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
-          </button>
-          <button id="btn-unit" title="Toggle °C / °F" aria-label="Toggle temperature unit" class="glass rounded-xl px-2 py-1.5 text-[11px] font-semibold hover:bg-white/15 transition tabular">°C</button>
-          <button id="btn-lens" title="Toggle Lens Raindrops" class="hidden xs:inline-flex sm:inline-flex glass rounded-xl px-2 py-1.5 text-[10px] font-semibold bg-sky-500/25 border-sky-400/40 text-sky-100 hover:bg-sky-500/35 transition">Drops</button>
-          <button id="btn-motion" title="Toggle Gentle Motion" class="hidden sm:inline-flex glass rounded-xl px-2 py-1.5 text-[10px] font-semibold bg-sky-500/25 border-sky-400/40 text-sky-100 hover:bg-sky-500/35 transition">Drift</button>
-          <button id="btn-share" title="Copy Shareable Link" aria-label="Copy shareable link" class="glass rounded-xl p-1.5 hover:bg-white/15 transition text-slate-300">
-            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
-          </button>
-          <button id="btn-hide-hud" title="Hide HUD (H)" aria-label="Hide HUD" class="glass rounded-xl p-1.5 hover:bg-white/15 transition text-slate-300">
-            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
-          </button>
-        </div>
+    <!-- TOP-RIGHT: Minimal Action Bar & Collapsible Customize / Sandbox Drawer -->
+    <aside class="pointer-events-auto flex flex-col items-end gap-2 shrink-0">
+      <div class="glass rounded-full p-1 flex items-center gap-0.5">
+        <button id="btn-toggle-mode" title="Switch Photo / 3D Scene (M)" class="rounded-full px-2.5 py-1 text-[11px] font-semibold text-white bg-sky-500/35 border border-sky-400/40 hover:bg-sky-500/45 transition">3D</button>
+        <button id="btn-unit" title="Toggle °C / °F" aria-label="Toggle temperature unit" class="rounded-full px-2.5 py-1 text-[11px] font-semibold text-slate-200 hover:bg-white/10 transition tabular">°C</button>
+        <button id="btn-audio" title="Toggle Weather Soundscape" aria-label="Toggle weather soundscape" class="rounded-full p-1.5 hover:bg-white/10 transition text-slate-300">
+          <svg id="icon-audio-off" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 5L6 9H2v6h4l5 4V5z"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+          <svg id="icon-audio-on" class="w-4 h-4 hidden text-sky-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+        </button>
+        <button id="btn-drawer" title="Customize & Weather Sandbox" aria-label="Customize and sandbox" class="rounded-full p-1.5 hover:bg-white/10 transition text-slate-200 relative">
+          <span id="mode-dot" class="hidden absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-amber-400"></span>
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+        </button>
+        <button id="btn-hide-hud" title="Hide HUD (H)" aria-label="Hide HUD" class="hidden sm:inline-flex rounded-full p-1.5 hover:bg-white/10 transition text-slate-300">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+        </button>
       </div>
 
-      <!-- Desktop Telemetry Card -->
-      <div class="hidden sm:block glass rounded-2xl p-3.5 w-72">
-        <div class="flex items-start justify-between gap-2">
-          <div>
-            <div class="flex items-baseline gap-2">
-              <span id="ui-temp" class="text-5xl sm:text-6xl font-extralight tracking-tighter tabular leading-none text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.45)]">-1°C</span>
-              <span id="ui-cond-icon" class="text-2xl leading-none">☁️</span>
-            </div>
-            <div id="ui-condition" class="text-xs font-medium text-sky-200 mt-1.5">Mostly Cloudy</div>
-          </div>
-          <div class="text-right tabular pt-0.5">
-            <div class="flex items-center justify-end gap-1">
-              <span id="ui-local-time" class="text-xs font-semibold text-white">12:00</span>
-              <button id="btn-now" title="Jump to current local time" class="text-[9px] px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-200 hover:bg-sky-500/35 border border-sky-400/30 transition">Now</button>
-            </div>
-            <div id="ui-date-label" class="text-[10px] text-slate-300 mt-0.5">Today</div>
-            <div class="text-xs text-slate-200 font-medium mt-1">Feels <span id="ui-feels" class="font-semibold text-white">-5°C</span></div>
-          </div>
-        </div>
-        <div class="grid grid-cols-3 gap-1.5 mt-2.5 pt-2 border-t border-white/10 text-[10px]">
-          <div class="bg-white/5 rounded-lg p-1.5 text-center">
-            <div class="text-slate-400">Wind</div>
-            <div class="flex items-center justify-center gap-0.5 font-semibold tabular mt-0.5">
-              <svg id="ui-wind-arrow" class="w-2.5 h-2.5 text-sky-400" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L4.5 20.29l.71.71L12 18l6.79 3 .71-.71z"/></svg>
-              <span id="ui-wind">26</span>
-            </div>
-            <div id="ui-wind-dir" class="text-[9px] text-slate-400">WSW km/h</div>
-          </div>
-          <div class="bg-white/5 rounded-lg p-1.5 text-center">
-            <div class="text-slate-400">Humid</div>
-            <div id="ui-humidity" class="font-semibold tabular mt-0.5">74%</div>
-            <div class="text-[9px] text-slate-400">UV <span id="ui-uv">1</span></div>
-          </div>
-          <div class="bg-white/5 rounded-lg p-1.5 text-center">
-            <div class="text-slate-400">Visib</div>
-            <div id="ui-vis" class="font-semibold tabular mt-0.5">12 km</div>
-            <div id="ui-pressure" class="text-[9px] text-slate-400">1016 hPa</div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Collapsible Controls / Sandbox Drawer -->
-      <div id="sandbox-drawer" class="hidden glass-strong rounded-2xl p-3.5 w-64 space-y-2.5 max-h-[60vh] overflow-y-auto no-scrollbar">
-        <div class="flex items-center justify-between border-b border-white/10 pb-1.5">
+      <!-- Collapsible Customize & Sandbox Drawer -->
+      <div id="sandbox-drawer" class="hidden glass-strong rounded-2xl p-3.5 w-68 sm:w-72 space-y-3 max-h-[68vh] overflow-y-auto no-scrollbar">
+        <div class="flex items-center justify-between border-b border-white/10 pb-2">
           <div class="grid grid-cols-2 gap-1 bg-white/5 p-0.5 rounded-lg flex-1 mr-2">
             <button id="tab-live" class="rounded py-1 text-[10px] font-semibold bg-emerald-500/30 text-emerald-100">Live Forecast</button>
             <button id="tab-sandbox" class="rounded py-1 text-[10px] font-semibold text-slate-300 hover:text-white">Sandbox</button>
           </div>
           <button id="btn-close-drawer" aria-label="Close controls" class="text-slate-400 hover:text-white text-xs px-1">✕</button>
         </div>
-        <div id="sandbox-controls" class="space-y-2 text-[11px] opacity-60 pointer-events-none transition-opacity">
+
+        <!-- Photo & Scene Quick Actions -->
+        <div class="space-y-2 text-[11px]">
+          <div id="photo-controls-row" class="flex items-center justify-between gap-1.5">
+            <div class="flex items-center gap-1 bg-white/5 border border-white/10 rounded-xl px-1.5 py-1 flex-1 min-w-0">
+              <button id="btn-photo-prev" title="Previous Photo Angle" aria-label="Previous photo angle" class="p-0.5 rounded hover:bg-white/15 text-slate-200">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg>
+              </button>
+              <span id="ui-photo-status" class="text-[10px] text-sky-100 font-medium truncate flex-1 text-center tabular">Loading photo…</span>
+              <button id="btn-photo-next" title="Next Photo Angle" aria-label="Next photo angle" class="p-0.5 rounded hover:bg-white/15 text-slate-200">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg>
+              </button>
+            </div>
+            <label for="upload-photo-input" class="cursor-pointer bg-white/10 hover:bg-white/20 border border-white/15 rounded-xl px-2.5 py-1 text-[10px] font-semibold text-white whitespace-nowrap transition">+ Photo</label>
+            <input id="upload-photo-input" type="file" accept="image/*" class="hidden" />
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            <button id="btn-lens" class="rounded-lg px-2 py-1 text-[10px] font-semibold bg-sky-500/25 border border-sky-400/35 text-sky-100 transition">Lens Drops</button>
+            <button id="btn-motion" class="rounded-lg px-2 py-1 text-[10px] font-semibold bg-sky-500/25 border border-sky-400/35 text-sky-100 transition">Drift</button>
+            <button id="btn-now" class="rounded-lg px-2 py-1 text-[10px] font-semibold bg-white/10 hover:bg-white/15 text-slate-200 transition">Now</button>
+            <button id="btn-reset-view" class="rounded-lg px-2 py-1 text-[10px] font-semibold bg-white/10 hover:bg-white/15 text-slate-200 transition">Reset View</button>
+            <button id="btn-share" class="rounded-lg px-2 py-1 text-[10px] font-semibold bg-white/10 hover:bg-white/15 text-slate-200 transition">Share Link</button>
+          </div>
+        </div>
+
+        <!-- Sandbox Sliders -->
+        <div id="sandbox-controls" class="space-y-2 text-[11px] opacity-60 pointer-events-none transition-opacity pt-2 border-t border-white/10">
           <div class="flex items-center justify-between">
             <span class="text-[10px] text-slate-400">Override live atmosphere</span>
             <button id="btn-sync-sb" class="text-[10px] text-sky-300 hover:text-sky-200 underline">Sync Live</button>
@@ -392,27 +360,21 @@
     </aside>
   </div>
 
-  <!-- BOTTOM: Floating 5-Day Timeline & Credits -->
-  <footer id="bottom-dock" class="hud-element fixed bottom-0 left-0 right-0 z-20 p-2 sm:p-3 pointer-events-none">
-    <div class="glass rounded-2xl p-2 sm:p-2.5 max-w-5xl mx-auto space-y-2 pointer-events-auto">
-      <div class="flex items-center gap-2 sm:gap-3">
-        <button id="btn-play" title="Play / Pause (Space)" aria-label="Play or pause timeline" class="w-8 h-8 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 flex items-center justify-center shrink-0 transition shadow-lg shadow-sky-500/30">
-          <svg id="icon-play" class="w-4 h-4 ml-0.5" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
-          <svg id="icon-pause" class="w-4 h-4 hidden" viewBox="0 0 24 24" fill="currentColor"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+  <!-- BOTTOM: Clean 5-Day Forecast Strip & Minimal Scrubber -->
+  <footer id="bottom-dock" class="hud-element fixed bottom-0 left-0 right-0 z-20 p-2.5 sm:p-4 pointer-events-none">
+    <div class="glass rounded-2xl p-2 sm:p-2.5 max-w-3xl mx-auto space-y-2 pointer-events-auto">
+      <div id="day-cards-container" class="grid grid-cols-5 gap-1 sm:gap-2"></div>
+      <div class="flex items-center gap-2.5 pt-0.5">
+        <button id="btn-play" title="Play / Pause (Space)" aria-label="Play or pause timeline" class="w-7 h-7 rounded-full bg-sky-500 hover:bg-sky-400 text-slate-950 flex items-center justify-center shrink-0 transition">
+          <svg id="icon-play" class="w-3.5 h-3.5 ml-0.5" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+          <svg id="icon-pause" class="w-3.5 h-3.5 hidden" viewBox="0 0 24 24" fill="currentColor"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
         </button>
         <input id="timeline-scrubber" type="range" min="0" max="119" step="0.1" value="12" aria-label="5-day hourly weather timeline" class="flex-1 daynight-track" />
-        <div class="hidden sm:flex items-center bg-white/5 rounded-xl p-0.5 shrink-0">
-          <button data-speed="1" class="speed-btn px-2 py-1 text-[10px] font-semibold rounded-lg bg-white/15 text-white">1x</button>
-          <button data-speed="4" class="speed-btn px-2 py-1 text-[10px] font-semibold rounded-lg text-slate-300 hover:text-white">4x</button>
-          <button data-speed="12" class="speed-btn px-2 py-1 text-[10px] font-semibold rounded-lg text-slate-300 hover:text-white">12x</button>
-          <button data-speed="30" class="speed-btn px-2 py-1 text-[10px] font-semibold rounded-lg text-slate-300 hover:text-white">30x</button>
-        </div>
+        <button id="btn-speed" title="Playback speed" class="text-[10px] font-semibold text-slate-300 hover:text-white px-2 py-0.5 rounded-full bg-white/5 hover:bg-white/10 tabular shrink-0 transition">1x</button>
       </div>
-      <div id="day-cards-container" class="grid grid-cols-5 gap-1 sm:gap-2"></div>
     </div>
-    <div class="max-w-5xl mx-auto flex items-center justify-between px-1 mt-0.5 text-[10px] text-white/55">
-      <span id="ui-photo-credit" class="truncate max-w-[70%]">Wikimedia Commons / Wikipedia · Weather: Open-Meteo</span>
-      <span class="hidden sm:inline"><kbd class="px-1 rounded bg-white/10">Space</kbd> Play · <kbd class="px-1 rounded bg-white/10">M</kbd> 3D/Photo · <kbd class="px-1 rounded bg-white/10">H</kbd> HUD</span>
+    <div class="max-w-3xl mx-auto flex items-center justify-center px-1 mt-1 text-[10px] text-white/50">
+      <span id="ui-photo-credit" class="truncate">Wikimedia Commons · Open-Meteo</span>
     </div>
   </footer>
 
@@ -723,16 +685,16 @@
           document.getElementById('timeline-scrubber').value = localHourNow;
         }
 
-        const pill = document.getElementById('ui-source-pill');
-        pill.className = 'text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-200 border border-emerald-400/30 whitespace-nowrap';
-        pill.textContent = 'Live';
+        const dot = document.getElementById('ui-source-dot');
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_6px_#34d399] shrink-0';
+        dot.title = 'Live Open-Meteo weather';
         buildDayCards();
         updateUI();
       } catch {
         if (reqId !== state.requestId) return;
-        const pill = document.getElementById('ui-source-pill');
-        pill.className = 'text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-200 border border-amber-400/30 whitespace-nowrap';
-        pill.textContent = 'Offline';
+        const dot = document.getElementById('ui-source-dot');
+        dot.className = 'w-2 h-2 rounded-full bg-amber-400 shrink-0';
+        dot.title = 'Offline climate model';
       }
     }
 
@@ -1315,8 +1277,10 @@
     });
 
     // Mode Switcher & Toolbar Buttons
-    document.getElementById('mode-photo-btn').addEventListener('click', () => { state.viewMode = 'photo'; updateModeVisuals(); });
-    document.getElementById('mode-3d-btn').addEventListener('click', () => { state.viewMode = '3d'; updateModeVisuals(); });
+    document.getElementById('btn-toggle-mode').addEventListener('click', () => {
+      state.viewMode = state.viewMode === 'photo' ? '3d' : 'photo';
+      updateModeVisuals();
+    });
     document.getElementById('btn-reset-view').addEventListener('click', () => { ptr.tZoom = 1; ptr.tx = 0; ptr.ty = 0; const c = state.activePreset.cam; if (c) { camCtrl.tYaw = c.yaw; camCtrl.tPitch = c.pitch; camCtrl.tRadius = c.radius; } });
     document.getElementById('btn-now').addEventListener('click', () => {
       state.sandboxMode = false; state.userScrubbed = false; syncSandboxUI();
@@ -1361,7 +1325,7 @@
       const sb = state.sandboxMode;
       document.getElementById('tab-live').className = !sb ? 'rounded py-1 text-[10px] font-semibold bg-emerald-500/30 text-emerald-100' : 'rounded py-1 text-[10px] font-semibold text-slate-300';
       document.getElementById('tab-sandbox').className = sb ? 'rounded py-1 text-[10px] font-semibold bg-amber-500/30 text-amber-100' : 'rounded py-1 text-[10px] font-semibold text-slate-300';
-      document.getElementById('mode-dot').className = sb ? 'w-2 h-2 rounded-full bg-amber-400' : 'w-2 h-2 rounded-full bg-emerald-400';
+      document.getElementById('mode-dot').classList.toggle('hidden', !sb);
       const ctrls = document.getElementById('sandbox-controls');
       ctrls.classList.toggle('opacity-60', !sb); ctrls.classList.toggle('pointer-events-none', !sb);
     }
@@ -1432,11 +1396,12 @@
       document.getElementById('icon-pause').classList.toggle('hidden', !state.isPlaying);
     }
     document.getElementById('btn-play').addEventListener('click', togglePlay);
-    document.querySelectorAll('.speed-btn').forEach(b => b.addEventListener('click', () => {
-      state.playSpeed = Number(b.dataset.speed);
-      document.querySelectorAll('.speed-btn').forEach(x => x.className = 'speed-btn px-2 py-1 text-[10px] font-semibold rounded-lg text-slate-300 hover:text-white');
-      b.className = 'speed-btn px-2 py-1 text-[10px] font-semibold rounded-lg bg-white/15 text-white';
-    }));
+    const speeds = [1, 4, 12, 30];
+    document.getElementById('btn-speed').addEventListener('click', (e) => {
+      const next = speeds[(speeds.indexOf(state.playSpeed) + 1) % speeds.length];
+      state.playSpeed = next;
+      e.currentTarget.textContent = `${next}x`;
+    });
     document.getElementById('timeline-scrubber').addEventListener('input', (e) => { state.sandboxMode=false; state.userScrubbed=true; syncSandboxUI(); state.currentHourFloat=Number(e.target.value); updateUI(); });
 
     function updateUI() {
@@ -1452,17 +1417,7 @@
       document.getElementById('ui-condition').textContent = info.label;
       document.getElementById('ui-feels').textContent = fmtT(w.feels);
       document.getElementById('ui-wind').textContent = Math.round(w.wind);
-      document.getElementById('ui-wind-dir').textContent = `${degToCompass(w.windDir)} km/h`;
-      document.getElementById('ui-wind-arrow').style.transform = `rotate(${w.windDir+180}deg)`;
       document.getElementById('ui-humidity').textContent = `${w.humidity}%`;
-      document.getElementById('ui-uv').textContent = w.uv;
-      document.getElementById('ui-vis').textContent = `${(w.visibility/1000).toFixed(1)} km`;
-      document.getElementById('ui-pressure').textContent = `${w.pressure} hPa`;
-
-      // Mobile compact telemetry sync
-      document.getElementById('ui-mobile-icon').textContent = info.icon;
-      document.getElementById('ui-mobile-temp').textContent = tempStr;
-      document.getElementById('ui-mobile-time').textContent = timeStr;
 
       document.querySelectorAll('.day-card').forEach(c => {
         const active = !state.sandboxMode && Number(c.dataset.day) === w.dayIndex;
