@@ -1,0 +1,1590 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SkyScape — Global Landmark Weather Simulator</title>
+  <meta name="description" content="Explore real-time weather, atmospheric relighting, 3D precipitation, and 5-day forecasts across 26+ iconic global landmarks and any city on Earth." />
+  <meta name="theme-color" content="#060911" />
+
+  <!-- Open Graph / Social Sharing -->
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="SkyScape — Global Landmark Weather Simulator" />
+  <meta property="og:description" content="Real-time atmospheric relighting, 3D weather particles, procedural soundscapes, and 5-day forecasts for iconic landmarks worldwide." />
+
+  <!-- Twitter Card -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="SkyScape — Global Landmark Weather Simulator" />
+  <meta name="twitter:description" content="Experience live weather and atmospheric simulations across global landmarks." />
+
+  <!-- Inline SVG Favicon (prevents 404 /favicon.ico) -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%2338bdf8'/%3E%3Cstop offset='100%25' stop-color='%230284c7'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='%23060911'/%3E%3Ccircle cx='38' cy='24' r='10' fill='%23fbbf24'/%3E%3Cpath d='M18 44h26a9 9 0 0 0 1.5-17.87A13 13 0 0 0 20.2 29 8 8 0 0 0 18 44z' fill='url(%23g)'/%3E%3C/svg%3E" />
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      overflow: hidden; background: #060911;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      color: #f8fafc; user-select: none;
+    }
+    .tabular { font-variant-numeric: tabular-nums lining-nums; }
+
+    /* Layered Viewport Architecture */
+    #photo-stage {
+      position: fixed; inset: 0; overflow: hidden; z-index: 0;
+      background: linear-gradient(180deg, #0b1324 0%, #162238 55%, #0c1220 100%);
+      transition: opacity 0.45s ease;
+    }
+    .photo-layer {
+      position: absolute; inset: -6%;
+      width: 112%; height: 112%;
+      max-width: none; max-height: none;
+      object-fit: cover; object-position: center 45%;
+      opacity: 0;
+      transition: opacity 0.85s ease;
+      transform-origin: center center;
+      will-change: transform, filter, opacity;
+      pointer-events: none;
+    }
+    .photo-layer.active { opacity: 1; }
+
+    /* Atmospheric Relighting Overlay Stack (over real photo) */
+    #photo-tint-overlay {
+      position: fixed; inset: 0; z-index: 1; pointer-events: none;
+      transition: background 0.6s ease, opacity 0.6s ease;
+      mix-blend-mode: soft-light;
+    }
+    #photo-night-overlay {
+      position: fixed; inset: 0; z-index: 2; pointer-events: none;
+      background: linear-gradient(180deg, rgba(6,12,28,0.85) 0%, rgba(10,18,38,0.45) 45%, rgba(6,10,20,0.28) 100%);
+      opacity: 0; transition: opacity 0.5s ease;
+    }
+    #photo-lightning-flash {
+      position: fixed; inset: 0; z-index: 3; pointer-events: none;
+      background: #e8f4ff; opacity: 0;
+    }
+    #atmo-canvas {
+      position: fixed; inset: 0; width: 100%; height: 100%;
+      z-index: 4; pointer-events: none;
+    }
+    #scene-container {
+      position: fixed; inset: 0; width: 100%; height: 100%;
+      z-index: 5; cursor: grab; touch-action: none;
+    }
+    #scene-container:active { cursor: grabbing; }
+    #scene-container canvas { display: block; width: 100%; height: 100%; }
+    #lens-canvas {
+      position: fixed; inset: 0; width: 100%; height: 100%;
+      z-index: 6; pointer-events: none;
+    }
+    #frost-vignette {
+      position: fixed; inset: 0; z-index: 7; pointer-events: none;
+      background: radial-gradient(ellipse at center, rgba(200,235,255,0) 58%, rgba(190,230,255,0.22) 85%, rgba(220,245,255,0.48) 100%);
+      opacity: 0; transition: opacity 0.8s ease;
+    }
+    #heat-shimmer {
+      position: fixed; left: 0; right: 0; bottom: 0; height: 42vh; z-index: 7; pointer-events: none;
+      background: linear-gradient(0deg, rgba(255,210,140,0.16) 0%, rgba(255,220,160,0.04) 55%, rgba(255,255,255,0) 100%);
+      opacity: 0; transition: opacity 0.8s ease;
+    }
+
+    /* Dark Frosted Glass Design Tokens */
+    .glass {
+      background: rgba(9, 13, 21, 0.62);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: 0 10px 36px rgba(0, 0, 0, 0.42);
+    }
+    .glass-strong {
+      background: rgba(8, 12, 20, 0.86);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 14px 44px rgba(0, 0, 0, 0.58);
+    }
+    select.glass-select {
+      background: rgba(15, 23, 42, 0.78);
+      color: #f8fafc;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      outline: none; cursor: pointer;
+    }
+    select.glass-select:focus-visible, button:focus-visible, input:focus-visible {
+      outline: 2px solid rgba(56, 189, 248, 0.75);
+      outline-offset: 1px;
+    }
+    select.glass-select option, select.glass-select optgroup {
+      background: #0b1120; color: #f8fafc;
+    }
+    input[type="range"] {
+      -webkit-appearance: none; appearance: none; background: transparent; cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 5px; border-radius: 999px; background: rgba(255, 255, 255, 0.18);
+    }
+    input[type="range"].daynight-track::-webkit-slider-runnable-track {
+      background: linear-gradient(90deg,
+        #1e293b 0%, #3b4f7a 5%, #f59e0b 7%, #38bdf8 12%, #f59e0b 17%, #1e293b 20%,
+        #1e293b 25%, #3b4f7a 29%, #f59e0b 31%, #38bdf8 36%, #f59e0b 41%, #1e293b 44%,
+        #1e293b 49%, #3b4f7a 53%, #f59e0b 55%, #38bdf8 60%, #f59e0b 65%, #1e293b 68%,
+        #1e293b 73%, #3b4f7a 77%, #f59e0b 79%, #38bdf8 84%, #f59e0b 89%, #1e293b 92%, #1e293b 100%
+      );
+      opacity: 0.92;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none; appearance: none;
+      height: 14px; width: 14px; border-radius: 999px;
+      background: #38bdf8; border: 2px solid #ffffff;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.85);
+      margin-top: -4.5px; transition: transform 0.12s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.18); }
+
+    .hud-element { transition: opacity 0.3s ease, transform 0.3s ease; }
+    body.hud-hidden .hud-element { opacity: 0; pointer-events: none; transform: translateY(-6px); }
+    body.hud-hidden #bottom-dock { transform: translateY(115%); }
+    body.hud-hidden #hud-restore-btn { opacity: 1; pointer-events: auto; }
+    #hud-restore-btn { opacity: 0; pointer-events: none; transition: opacity 0.25s ease; }
+
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    #toast {
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+    #toast.hidden-toast {
+      opacity: 0; transform: translate(-50%, 10px); pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <h1 class="sr-only">SkyScape — Global Landmark Weather Simulator</h1>
+
+  <!-- Real Photo Dual-Layer Crossfade Backdrop -->
+  <div id="photo-stage" aria-hidden="true">
+    <img id="photo-a" class="photo-layer" alt="" decoding="async" />
+    <img id="photo-b" class="photo-layer" alt="" decoding="async" />
+  </div>
+  <div id="photo-tint-overlay" aria-hidden="true"></div>
+  <div id="photo-night-overlay" aria-hidden="true"></div>
+  <div id="photo-lightning-flash" aria-hidden="true"></div>
+
+  <!-- 2D Atmospheric Canvas (Clouds, Sun/God Rays, Night Stars/Moon, Fog, Branching Lightning) -->
+  <canvas id="atmo-canvas" aria-hidden="true"></canvas>
+
+  <!-- Three.js WebGL Canvas (Transparent Weather Overlay OR Full PBR 3D World) -->
+  <main id="scene-container" aria-label="Interactive 3D landmark and weather viewport"></main>
+
+  <!-- 2D Screen-Space Lens Raindrops Canvas -->
+  <canvas id="lens-canvas" aria-hidden="true"></canvas>
+  <div id="frost-vignette" aria-hidden="true"></div>
+  <div id="heat-shimmer" aria-hidden="true"></div>
+
+  <!-- Toast Notification -->
+  <div id="toast" role="status" aria-live="polite" class="hidden-toast fixed bottom-28 left-1/2 -translate-x-1/2 z-50 glass-strong rounded-full px-4 py-1.5 text-xs font-medium text-sky-100 whitespace-nowrap"></div>
+
+  <!-- Restore HUD Pill (visible when HUD hidden via button or 'H' key) -->
+  <button id="hud-restore-btn" aria-label="Show HUD" class="fixed top-3 right-3 z-40 glass rounded-full px-3.5 py-1.5 text-xs font-medium text-sky-200 hover:bg-white/15">
+    Show HUD (H)
+  </button>
+
+  <!-- TOP HUD CONTAINER (Responsive: stacks cleanly on mobile, split left/right on desktop) -->
+  <div class="hud-element fixed top-2.5 left-2.5 right-2.5 sm:top-3.5 sm:left-3.5 sm:right-3.5 z-20 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2 pointer-events-none">
+
+    <!-- TOP-LEFT: Brand, Country/City Selector, Search & View Mode Switcher -->
+    <aside class="pointer-events-auto w-full sm:w-[21.5rem] shrink-0">
+      <div class="glass rounded-2xl p-2.5 sm:p-3 space-y-2">
+        <!-- Brand + Live Indicator + Mobile Toggle -->
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <span class="w-2 h-2 rounded-full bg-sky-400 shadow-[0_0_8px_#38bdf8] shrink-0"></span>
+            <span class="text-xs font-bold tracking-wider uppercase text-white">SkyScape</span>
+            <span id="ui-source-pill" class="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-200 border border-amber-400/30 whitespace-nowrap">Offline</span>
+          </div>
+          <div class="flex items-center gap-1">
+            <button id="btn-geolocate" title="Use my current location" aria-label="Use my current location" class="text-[10px] text-slate-300 hover:text-white px-2 py-0.5 rounded-lg bg-white/5 hover:bg-white/10 transition flex items-center gap-1">
+              <svg class="w-3 h-3 text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg>
+              <span class="hidden sm:inline">Near Me</span>
+            </button>
+            <button id="btn-reset-view" title="Reset Camera / Parallax" class="text-[10px] text-slate-300 hover:text-white px-2 py-0.5 rounded-lg bg-white/5 hover:bg-white/10 transition">Reset</button>
+            <button id="btn-collapse-left" title="Collapse / Expand selector" aria-label="Collapse selector" class="sm:hidden text-[10px] text-slate-300 hover:text-white px-1.5 py-0.5 rounded-lg bg-white/5">▾</button>
+          </div>
+        </div>
+
+        <div id="left-panel-body" class="space-y-2">
+          <!-- Dual Background Mode Switcher -->
+          <div class="grid grid-cols-2 gap-1 bg-white/5 p-0.5 rounded-xl border border-white/10">
+            <button id="mode-photo-btn" class="rounded-lg py-1.5 text-[11px] font-semibold bg-sky-500/35 text-white border border-sky-400/50 transition">Real Photo + 3D</button>
+            <button id="mode-3d-btn" class="rounded-lg py-1.5 text-[11px] font-semibold text-slate-300 hover:text-white border border-transparent transition">Full 3D Scene</button>
+          </div>
+
+          <!-- Synced Country & City Dropdowns -->
+          <div class="grid grid-cols-2 sm:grid-cols-1 gap-1.5">
+            <select id="country-select" aria-label="Select country" class="glass-select w-full rounded-xl px-2.5 py-1.5 text-xs font-medium"></select>
+            <select id="city-select" aria-label="Select city and landmark" class="glass-select w-full rounded-xl px-2.5 py-1.5 text-xs font-medium"></select>
+          </div>
+
+          <!-- Global Geocoding Search -->
+          <div class="relative">
+            <div class="flex items-center gap-1.5 bg-white/5 border border-white/12 rounded-xl px-2.5 py-1.5">
+              <svg class="w-3.5 h-3.5 text-slate-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+              <input id="city-search-input" type="text" placeholder="Search any city on Earth..." autocomplete="off" aria-label="Search any city on Earth"
+                class="bg-transparent text-xs text-white placeholder-slate-400 outline-none w-full" />
+            </div>
+            <div id="city-search-dropdown" class="hidden absolute left-0 right-0 top-full mt-1 glass-strong rounded-xl overflow-hidden z-50 max-h-56 overflow-y-auto"></div>
+          </div>
+
+          <!-- Photo Angle Cycler + Custom Upload (visible in Real Photo mode) -->
+          <div id="photo-controls-row" class="flex items-center justify-between gap-1.5 pt-0.5">
+            <div class="flex items-center gap-1 bg-white/5 border border-white/10 rounded-xl px-1.5 py-1 flex-1 min-w-0">
+              <button id="btn-photo-prev" title="Previous Photo Angle" aria-label="Previous photo angle" class="p-0.5 rounded hover:bg-white/15 text-slate-200 disabled:opacity-30">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg>
+              </button>
+              <span id="ui-photo-status" class="text-[10px] text-sky-100 font-medium truncate flex-1 text-center tabular">Loading photo…</span>
+              <button id="btn-photo-next" title="Next Photo Angle" aria-label="Next photo angle" class="p-0.5 rounded hover:bg-white/15 text-slate-200 disabled:opacity-30">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg>
+              </button>
+            </div>
+            <label for="upload-photo-input" title="Upload your own background photo" class="cursor-pointer bg-white/10 hover:bg-white/20 border border-white/15 rounded-xl px-2.5 py-1 text-[10px] font-semibold text-white whitespace-nowrap transition">
+              + Photo
+            </label>
+            <input id="upload-photo-input" type="file" accept="image/*" class="hidden" />
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- TOP-RIGHT: Action Toolbar, Telemetry Card & Sandbox Drawer -->
+    <aside class="pointer-events-auto flex flex-col items-end gap-2 w-full sm:w-auto">
+      <!-- Action Toolbar + Mobile Compact Telemetry -->
+      <div class="flex items-center justify-between sm:justify-end gap-1.5 w-full sm:w-auto">
+        <!-- Mobile Compact Telemetry Pill -->
+        <div class="flex sm:hidden items-center gap-2 glass rounded-xl px-2.5 py-1.5 text-xs">
+          <span id="ui-mobile-icon" class="text-sm leading-none">☁️</span>
+          <span id="ui-mobile-temp" class="font-semibold tabular">-1°C</span>
+          <span class="text-white/30">·</span>
+          <span id="ui-mobile-time" class="text-[11px] text-slate-300 tabular">12:00</span>
+        </div>
+
+        <div class="flex items-center gap-1 flex-wrap justify-end">
+          <button id="btn-drawer" class="glass rounded-xl px-2.5 py-1.5 text-[11px] font-semibold hover:bg-white/15 transition flex items-center gap-1.5">
+            <span id="mode-dot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            <span id="drawer-btn-label">Controls</span>
+          </button>
+          <button id="btn-audio" title="Toggle Weather Soundscape" aria-label="Toggle weather soundscape" class="glass rounded-xl p-1.5 hover:bg-white/15 transition text-slate-300">
+            <svg id="icon-audio-off" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 5L6 9H2v6h4l5 4V5z"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+            <svg id="icon-audio-on" class="w-4 h-4 hidden text-sky-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+          </button>
+          <button id="btn-unit" title="Toggle °C / °F" aria-label="Toggle temperature unit" class="glass rounded-xl px-2 py-1.5 text-[11px] font-semibold hover:bg-white/15 transition tabular">°C</button>
+          <button id="btn-lens" title="Toggle Lens Raindrops" class="hidden xs:inline-flex sm:inline-flex glass rounded-xl px-2 py-1.5 text-[10px] font-semibold bg-sky-500/25 border-sky-400/40 text-sky-100 hover:bg-sky-500/35 transition">Drops</button>
+          <button id="btn-motion" title="Toggle Gentle Motion" class="hidden sm:inline-flex glass rounded-xl px-2 py-1.5 text-[10px] font-semibold bg-sky-500/25 border-sky-400/40 text-sky-100 hover:bg-sky-500/35 transition">Drift</button>
+          <button id="btn-share" title="Copy Shareable Link" aria-label="Copy shareable link" class="glass rounded-xl p-1.5 hover:bg-white/15 transition text-slate-300">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+          </button>
+          <button id="btn-hide-hud" title="Hide HUD (H)" aria-label="Hide HUD" class="glass rounded-xl p-1.5 hover:bg-white/15 transition text-slate-300">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Desktop Telemetry Card -->
+      <div class="hidden sm:block glass rounded-2xl p-3 w-64">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <div class="flex items-baseline gap-1.5">
+              <span id="ui-temp" class="text-3xl font-light tracking-tight tabular leading-none">-1°C</span>
+              <span id="ui-cond-icon" class="text-lg">☁️</span>
+            </div>
+            <div id="ui-condition" class="text-xs font-medium text-sky-200 mt-1">Mostly Cloudy</div>
+          </div>
+          <div class="text-right tabular">
+            <div class="flex items-center justify-end gap-1">
+              <span id="ui-local-time" class="text-xs font-semibold text-white">12:00</span>
+              <button id="btn-now" title="Jump to current local time" class="text-[9px] px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-200 hover:bg-sky-500/35 border border-sky-400/30 transition">Now</button>
+            </div>
+            <div id="ui-date-label" class="text-[10px] text-slate-300 mt-0.5">Today</div>
+            <div class="text-[10px] text-slate-400">Feels <span id="ui-feels">-5°C</span></div>
+          </div>
+        </div>
+        <div class="grid grid-cols-3 gap-1.5 mt-2.5 pt-2 border-t border-white/10 text-[10px]">
+          <div class="bg-white/5 rounded-lg p-1.5 text-center">
+            <div class="text-slate-400">Wind</div>
+            <div class="flex items-center justify-center gap-0.5 font-semibold tabular mt-0.5">
+              <svg id="ui-wind-arrow" class="w-2.5 h-2.5 text-sky-400" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L4.5 20.29l.71.71L12 18l6.79 3 .71-.71z"/></svg>
+              <span id="ui-wind">26</span>
+            </div>
+            <div id="ui-wind-dir" class="text-[9px] text-slate-400">WSW km/h</div>
+          </div>
+          <div class="bg-white/5 rounded-lg p-1.5 text-center">
+            <div class="text-slate-400">Humid</div>
+            <div id="ui-humidity" class="font-semibold tabular mt-0.5">74%</div>
+            <div class="text-[9px] text-slate-400">UV <span id="ui-uv">1</span></div>
+          </div>
+          <div class="bg-white/5 rounded-lg p-1.5 text-center">
+            <div class="text-slate-400">Visib</div>
+            <div id="ui-vis" class="font-semibold tabular mt-0.5">12 km</div>
+            <div id="ui-pressure" class="text-[9px] text-slate-400">1016 hPa</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Collapsible Controls / Sandbox Drawer -->
+      <div id="sandbox-drawer" class="hidden glass-strong rounded-2xl p-3.5 w-64 space-y-2.5 max-h-[60vh] overflow-y-auto no-scrollbar">
+        <div class="flex items-center justify-between border-b border-white/10 pb-1.5">
+          <div class="grid grid-cols-2 gap-1 bg-white/5 p-0.5 rounded-lg flex-1 mr-2">
+            <button id="tab-live" class="rounded py-1 text-[10px] font-semibold bg-emerald-500/30 text-emerald-100">Live Forecast</button>
+            <button id="tab-sandbox" class="rounded py-1 text-[10px] font-semibold text-slate-300 hover:text-white">Sandbox</button>
+          </div>
+          <button id="btn-close-drawer" aria-label="Close controls" class="text-slate-400 hover:text-white text-xs px-1">✕</button>
+        </div>
+        <div id="sandbox-controls" class="space-y-2 text-[11px] opacity-60 pointer-events-none transition-opacity">
+          <div class="flex items-center justify-between">
+            <span class="text-[10px] text-slate-400">Override live atmosphere</span>
+            <button id="btn-sync-sb" class="text-[10px] text-sky-300 hover:text-sky-200 underline">Sync Live</button>
+          </div>
+          <div>
+            <label for="sb-condition" class="text-slate-300 block mb-0.5">Condition</label>
+            <select id="sb-condition" class="glass-select w-full rounded-lg px-2 py-1 text-[11px]">
+              <option value="clear">Clear</option>
+              <option value="partly">Partly Cloudy</option>
+              <option value="overcast">Overcast</option>
+              <option value="fog">Fog</option>
+              <option value="drizzle">Drizzle</option>
+              <option value="rain">Rain</option>
+              <option value="heavyrain">Heavy Rain</option>
+              <option value="storm">Thunderstorm</option>
+              <option value="snow">Snow</option>
+              <option value="blizzard">Blizzard</option>
+            </select>
+          </div>
+          <div>
+            <div class="flex justify-between mb-0.5"><span class="text-slate-300">Temperature</span><span id="sb-temp-val" class="tabular font-medium">-2°C</span></div>
+            <input id="sb-temp" type="range" min="-25" max="45" step="0.5" value="-2" class="w-full" />
+          </div>
+          <div>
+            <div class="flex justify-between mb-0.5"><span class="text-slate-300">Time of Day</span><span id="sb-time-val" class="tabular font-medium">17:30</span></div>
+            <input id="sb-time" type="range" min="0" max="23.9" step="0.1" value="17.5" class="w-full" />
+          </div>
+          <div>
+            <div class="flex justify-between mb-0.5"><span class="text-slate-300">Cloud Cover</span><span id="sb-cloud-val" class="tabular font-medium">60%</span></div>
+            <input id="sb-cloud" type="range" min="0" max="100" step="1" value="60" class="w-full" />
+          </div>
+          <div>
+            <div class="flex justify-between mb-0.5"><span class="text-slate-300">Wind Speed</span><span id="sb-wind-val" class="tabular font-medium">28 km/h</span></div>
+            <input id="sb-wind" type="range" min="0" max="90" step="1" value="28" class="w-full" />
+          </div>
+          <div>
+            <div class="flex justify-between mb-0.5"><span class="text-slate-300">Humidity</span><span id="sb-hum-val" class="tabular font-medium">72%</span></div>
+            <input id="sb-hum" type="range" min="10" max="100" step="1" value="72" class="w-full" />
+          </div>
+          <div>
+            <div class="flex justify-between mb-0.5"><span class="text-slate-300">Atmospheric Haze</span><span id="sb-haze-val" class="tabular font-medium">20%</span></div>
+            <input id="sb-haze" type="range" min="0" max="100" step="1" value="20" class="w-full" />
+          </div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- BOTTOM: Floating 5-Day Timeline & Credits -->
+  <footer id="bottom-dock" class="hud-element fixed bottom-0 left-0 right-0 z-20 p-2 sm:p-3 pointer-events-none">
+    <div class="glass rounded-2xl p-2 sm:p-2.5 max-w-5xl mx-auto space-y-2 pointer-events-auto">
+      <div class="flex items-center gap-2 sm:gap-3">
+        <button id="btn-play" title="Play / Pause (Space)" aria-label="Play or pause timeline" class="w-8 h-8 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 flex items-center justify-center shrink-0 transition shadow-lg shadow-sky-500/30">
+          <svg id="icon-play" class="w-4 h-4 ml-0.5" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+          <svg id="icon-pause" class="w-4 h-4 hidden" viewBox="0 0 24 24" fill="currentColor"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+        </button>
+        <input id="timeline-scrubber" type="range" min="0" max="119" step="0.1" value="12" aria-label="5-day hourly weather timeline" class="flex-1 daynight-track" />
+        <div class="hidden sm:flex items-center bg-white/5 rounded-xl p-0.5 shrink-0">
+          <button data-speed="1" class="speed-btn px-2 py-1 text-[10px] font-semibold rounded-lg bg-white/15 text-white">1x</button>
+          <button data-speed="4" class="speed-btn px-2 py-1 text-[10px] font-semibold rounded-lg text-slate-300 hover:text-white">4x</button>
+          <button data-speed="12" class="speed-btn px-2 py-1 text-[10px] font-semibold rounded-lg text-slate-300 hover:text-white">12x</button>
+          <button data-speed="30" class="speed-btn px-2 py-1 text-[10px] font-semibold rounded-lg text-slate-300 hover:text-white">30x</button>
+        </div>
+      </div>
+      <div id="day-cards-container" class="grid grid-cols-5 gap-1 sm:gap-2"></div>
+    </div>
+    <div class="max-w-5xl mx-auto flex items-center justify-between px-1 mt-0.5 text-[10px] text-white/55">
+      <span id="ui-photo-credit" class="truncate max-w-[70%]">Wikimedia Commons / Wikipedia · Weather: Open-Meteo</span>
+      <span class="hidden sm:inline"><kbd class="px-1 rounded bg-white/10">Space</kbd> Play · <kbd class="px-1 rounded bg-white/10">M</kbd> 3D/Photo · <kbd class="px-1 rounded bg-white/10">H</kbd> HUD</span>
+    </div>
+  </footer>
+
+  <script>
+  (() => {
+    'use strict';
+
+    // =========================================================================
+    // 1. CURATED 16+ COUNTRIES / 26 ICONIC LANDMARKS CATALOG
+    // =========================================================================
+    const PRESETS = [
+      { id:'oshawa', country:'Canada', city:'Oshawa', landmark:'Parkwood Estate', wiki:'Parkwood Estate', query:'Parkwood Estate Oshawa exterior garden', lat:43.8971, lon:-78.8658, biome:'waterfront', cam:{yaw:0.42,pitch:0.24,radius:34,lookY:3.5}, climate:{low:-2,high:4,wind:26,hum:74,clouds:72,precip:35,snow:true,code:3} },
+      { id:'toronto', country:'Canada', city:'Toronto', landmark:'CN Tower', wiki:'CN Tower', query:'CN Tower Toronto skyline waterfront', lat:43.6532, lon:-79.3832, biome:'waterfront', cam:{yaw:0.48,pitch:0.22,radius:42,lookY:9.5}, climate:{low:-3,high:3,wind:28,hum:72,clouds:68,precip:35,snow:true,code:2} },
+      { id:'vancouver', country:'Canada', city:'Vancouver', landmark:'Stanley Park & Lions Gate Bridge', wiki:'Lions Gate Bridge', query:'Lions Gate Bridge Vancouver Stanley Park', lat:49.2827, lon:-123.1207, biome:'mountain_water', cam:{yaw:0.45,pitch:0.22,radius:40,lookY:5.5}, climate:{low:3,high:8,wind:18,hum:86,clouds:86,precip:65,rain:true,code:61} },
+      { id:'nyc', country:'United States', city:'New York', landmark:'Statue of Liberty', wiki:'Statue of Liberty', query:'Statue of Liberty New York skyline', lat:40.7128, lon:-74.0060, biome:'waterfront', cam:{yaw:0.45,pitch:0.22,radius:39,lookY:6.5}, climate:{low:1,high:7,wind:22,hum:66,clouds:52,precip:25,code:2} },
+      { id:'sf', country:'United States', city:'San Francisco', landmark:'Golden Gate Bridge', wiki:'Golden Gate Bridge', query:'Golden Gate Bridge San Francisco bay', lat:37.7749, lon:-122.4194, biome:'waterfront', cam:{yaw:0.65,pitch:0.22,radius:44,lookY:5.5}, climate:{low:8,high:14,wind:20,hum:78,clouds:55,precip:20,code:2} },
+      { id:'seattle', country:'United States', city:'Seattle', landmark:'Space Needle', wiki:'Space Needle', query:'Space Needle Seattle skyline', lat:47.6062, lon:-122.3321, biome:'mountain_water', cam:{yaw:0.45,pitch:0.24,radius:40,lookY:8.5}, climate:{low:4,high:9,wind:16,hum:84,clouds:88,precip:60,rain:true,code:51} },
+      { id:'london', country:'United Kingdom', city:'London', landmark:'Big Ben & Palace of Westminster', wiki:'Big Ben', query:'Big Ben Palace of Westminster London', lat:51.5072, lon:-0.1276, biome:'waterfront', cam:{yaw:0.48,pitch:0.24,radius:38,lookY:5.5}, climate:{low:4,high:9,wind:21,hum:82,clouds:86,precip:55,rain:true,code:51} },
+      { id:'paris', country:'France', city:'Paris', landmark:'Eiffel Tower', wiki:'Eiffel Tower', query:'Eiffel Tower Paris Champ de Mars', lat:48.8566, lon:2.3522, biome:'plaza', cam:{yaw:0.52,pitch:0.25,radius:56,lookY:13.5}, climate:{low:3,high:8,wind:16,hum:78,clouds:64,precip:30,code:2} },
+      { id:'rome', country:'Italy', city:'Rome', landmark:'Colosseum', wiki:'Colosseum', query:'Colosseum Rome exterior wide', lat:41.9028, lon:12.4964, biome:'plaza', cam:{yaw:0.45,pitch:0.27,radius:34,lookY:3.8}, climate:{low:6,high:14,wind:12,hum:64,clouds:32,precip:15,code:1} },
+      { id:'barcelona', country:'Spain', city:'Barcelona', landmark:'Sagrada Familia', wiki:'Sagrada Família', query:'Sagrada Familia Barcelona facade', lat:41.3874, lon:2.1686, biome:'plaza', cam:{yaw:0.38,pitch:0.24,radius:38,lookY:8.0}, climate:{low:8,high:15,wind:13,hum:66,clouds:28,precip:15,code:1} },
+      { id:'athens', country:'Greece', city:'Athens', landmark:'Parthenon', wiki:'Parthenon', query:'Parthenon Acropolis Athens wide', lat:37.9838, lon:23.7275, biome:'mountain', cam:{yaw:0.55,pitch:0.26,radius:36,lookY:5.5}, climate:{low:9,high:15,wind:14,hum:64,clouds:28,precip:15,code:1} },
+      { id:'amsterdam', country:'Netherlands', city:'Amsterdam', landmark:'Amsterdam Canal Ring', wiki:'Canals of Amsterdam', query:'Amsterdam canal historic houses bridge', lat:52.3676, lon:4.9041, biome:'waterfront', cam:{yaw:0.42,pitch:0.24,radius:34,lookY:3.5}, climate:{low:2,high:7,wind:24,hum:84,clouds:82,precip:50,rain:true,code:51} },
+      { id:'zermatt', country:'Switzerland', city:'Zermatt', landmark:'Matterhorn', wiki:'Matterhorn', query:'Matterhorn Zermatt mountain peak', lat:46.0207, lon:7.7491, biome:'mountain', cam:{yaw:0.35,pitch:0.22,radius:42,lookY:8.5}, climate:{low:-9,high:-2,wind:19,hum:70,clouds:55,precip:45,snow:true,code:71} },
+      { id:'reykjavik', country:'Iceland', city:'Reykjavik', landmark:'Hallgrímskirkja', wiki:'Hallgrímskirkja', query:'Hallgrimskirkja Reykjavik Iceland', lat:64.1466, lon:-21.9426, biome:'mountain_water', cam:{yaw:0.32,pitch:0.23,radius:36,lookY:7.5}, climate:{low:-3,high:2,wind:32,hum:80,clouds:78,precip:55,snow:true,code:71} },
+      { id:'istanbul', country:'Turkey', city:'Istanbul', landmark:'Hagia Sophia', wiki:'Hagia Sophia', query:'Hagia Sophia Istanbul exterior', lat:41.0082, lon:28.9784, biome:'waterfront', cam:{yaw:0.44,pitch:0.24,radius:36,lookY:4.8}, climate:{low:5,high:11,wind:22,hum:74,clouds:62,precip:30,code:2} },
+      { id:'dubai', country:'UAE', city:'Dubai', landmark:'Burj Khalifa', wiki:'Burj Khalifa', query:'Burj Khalifa Dubai skyline fountain', lat:25.2048, lon:55.2708, biome:'desert', cam:{yaw:0.42,pitch:0.24,radius:44,lookY:11.5}, climate:{low:19,high:27,wind:14,hum:46,clouds:10,precip:5,code:0} },
+      { id:'cairo', country:'Egypt', city:'Cairo', landmark:'Great Pyramid of Giza', wiki:'Great Pyramid of Giza', query:'Great Pyramids of Giza Egypt desert', lat:29.9792, lon:31.1342, biome:'desert', cam:{yaw:0.45,pitch:0.24,radius:40,lookY:4.2}, climate:{low:11,high:21,wind:14,hum:45,clouds:10,precip:0,code:0} },
+      { id:'islamabad', country:'Pakistan', city:'Islamabad', landmark:'Faisal Mosque', wiki:'Faisal Mosque', query:'Faisal Mosque Islamabad Margalla Hills', lat:33.7294, lon:73.0389, biome:'mountain', cam:{yaw:0.36,pitch:0.23,radius:38,lookY:5.0}, climate:{low:4,high:16,wind:10,hum:48,clouds:18,precip:5,code:0} },
+      { id:'lahore', country:'Pakistan', city:'Lahore', landmark:'Badshahi Mosque', wiki:'Badshahi Mosque', query:'Badshahi Mosque Lahore courtyard', lat:31.5880, lon:74.3109, biome:'plaza', cam:{yaw:0.42,pitch:0.24,radius:38,lookY:5.0}, climate:{low:6,high:18,wind:9,hum:62,clouds:24,precip:5,code:45} },
+      { id:'agra', country:'India', city:'Agra', landmark:'Taj Mahal', wiki:'Taj Mahal', query:'Taj Mahal Agra reflection pool', lat:27.1751, lon:78.0421, biome:'plaza', cam:{yaw:0.12,pitch:0.23,radius:35,lookY:4.5}, climate:{low:9,high:22,wind:8,hum:58,clouds:18,precip:5,code:1} },
+      { id:'tokyo', country:'Japan', city:'Tokyo', landmark:'Mount Fuji & Tokyo Tower', wiki:'Tokyo Tower', query:'Tokyo Tower Mount Fuji skyline', lat:35.6762, lon:139.6503, biome:'mountain', cam:{yaw:0.38,pitch:0.24,radius:40,lookY:7.5}, climate:{low:4,high:11,wind:15,hum:54,clouds:26,precip:10,code:1} },
+      { id:'singapore', country:'Singapore', city:'Singapore', landmark:'Marina Bay Sands', wiki:'Marina Bay Sands', query:'Marina Bay Sands Singapore skyline water', lat:1.3521, lon:103.8198, biome:'waterfront', cam:{yaw:0.38,pitch:0.24,radius:40,lookY:6.0}, climate:{low:25,high:31,wind:13,hum:82,clouds:72,precip:65,rain:true,code:80} },
+      { id:'beijing', country:'China', city:'Beijing', landmark:'Temple of Heaven', wiki:'Temple of Heaven', query:'Temple of Heaven Beijing Hall of Prayer', lat:39.9042, lon:116.4074, biome:'plaza', cam:{yaw:0.36,pitch:0.24,radius:36,lookY:5.2}, climate:{low:-5,high:3,wind:18,hum:40,clouds:22,precip:10,code:1} },
+      { id:'sydney', country:'Australia', city:'Sydney', landmark:'Sydney Opera House', wiki:'Sydney Opera House', query:'Sydney Opera House Harbour Bridge', lat:-33.8688, lon:151.2093, biome:'waterfront', cam:{yaw:0.48,pitch:0.23,radius:39,lookY:4.0}, climate:{low:20,high:28,wind:19,hum:58,clouds:34,precip:20,code:2} },
+      { id:'rio', country:'Brazil', city:'Rio de Janeiro', landmark:'Christ the Redeemer', wiki:'Christ the Redeemer (statue)', query:'Christ the Redeemer Rio de Janeiro', lat:-22.9068, lon:-43.1729, biome:'mountain_water', cam:{yaw:0.52,pitch:0.25,radius:40,lookY:6.5}, climate:{low:23,high:30,wind:16,hum:74,clouds:45,precip:35,rain:true,code:80} },
+      { id:'moscow', country:'Russia', city:'Moscow', landmark:"St. Basil's Cathedral", wiki:"Saint Basil's Cathedral", query:'Saint Basils Cathedral Moscow Red Square', lat:55.7558, lon:37.6173, biome:'plaza', cam:{yaw:0.32,pitch:0.24,radius:36,lookY:5.8}, climate:{low:-9,high:-4,wind:18,hum:80,clouds:78,precip:50,snow:true,code:71} }
+    ];
+
+    const EXCLUDE_TITLE_RE = /(map|logo|flag|stamp|diagram|plan|coat|icon|drawing|engraving|sketch|painting|floorplan|blueprint|chart)/i;
+
+    const WMO = {
+      0:{label:'Clear Sky',icon:'☀️',type:'clear'}, 1:{label:'Mainly Clear',icon:'🌤️',type:'partly'},
+      2:{label:'Partly Cloudy',icon:'⛅',type:'partly'}, 3:{label:'Mostly Cloudy',icon:'☁️',type:'cloud'},
+      45:{label:'Fog',icon:'🌫️',type:'fog'}, 48:{label:'Rime Fog',icon:'🌫️',type:'fog'},
+      51:{label:'Light Drizzle',icon:'🌦️',type:'drizzle'}, 53:{label:'Drizzle',icon:'🌦️',type:'drizzle'}, 55:{label:'Dense Drizzle',icon:'🌧️',type:'rain'},
+      61:{label:'Light Rain',icon:'🌧️',type:'rain'}, 63:{label:'Moderate Rain',icon:'🌧️',type:'rain'}, 65:{label:'Heavy Rain',icon:'⛈️',type:'heavyrain'},
+      71:{label:'Light Snow',icon:'🌨️',type:'snow'}, 73:{label:'Moderate Snow',icon:'❄️',type:'snow'}, 75:{label:'Heavy Snow',icon:'❄️',type:'blizzard'},
+      80:{label:'Rain Showers',icon:'🌦️',type:'rain'}, 81:{label:'Showers',icon:'🌧️',type:'rain'}, 82:{label:'Heavy Showers',icon:'⛈️',type:'heavyrain'},
+      85:{label:'Snow Showers',icon:'🌨️',type:'snow'}, 86:{label:'Heavy Snow',icon:'❄️',type:'blizzard'},
+      95:{label:'Thunderstorm',icon:'⛈️',type:'storm'}, 96:{label:'Storm & Hail',icon:'⛈️',type:'storm'}, 99:{label:'Severe Storm',icon:'⛈️',type:'storm'}
+    };
+    const wmoInfo = (c) => WMO[c] || { label:'Cloudy', icon:'☁️', type:'cloud' };
+    const degToCompass = (d) => ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'][Math.round((((d%360)+360)%360)/22.5)%16];
+
+    // Toast Helper
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden-toast');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden-toast'), 2400);
+    }
+
+    // =========================================================================
+    // 2. STATE & DYNAMIC OFFLINE FORECAST BUILDER
+    // =========================================================================
+    function buildOfflineForecast(preset) {
+      const c = preset.climate;
+      const wk = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+      const mo = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+      const baseDate = new Date();
+      const days = [];
+      for (let d = 0; d < 5; d++) {
+        const dt = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate() + d);
+        const sd = wk[dt.getDay()];
+        const sdate = `${mo[dt.getMonth()]} ${dt.getDate()}`;
+        const iso = `${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,'0')}-${String(dt.getDate()).padStart(2,'0')}`;
+        days.push({ date: iso, sd, sdate, label: `${sd}, ${sdate}` });
+      }
+      const hourly = [], daily = [];
+      for (let d = 0; d < 5; d++) {
+        const dt = days[d], shift = Math.sin(d * 1.4) * 1.6;
+        const low = Math.round(c.low + shift), high = Math.round(c.high + shift);
+        const code = (d === 2 && c.snow) ? 71 : (d === 1 && c.rain) ? 61 : c.code;
+        daily.push({ date:dt.date, sd:dt.sd, sdate:dt.sdate, label:dt.label, high, low, code });
+        for (let h = 0; h < 24; h++) {
+          const diurn = Math.sin(((h - 8) / 24) * Math.PI * 2);
+          const temp = Math.round(((high + low) / 2 + ((high - low) / 2) * diurn) * 10) / 10;
+          const wind = Math.max(3, Math.round((c.wind + Math.sin(h * 0.35 + d) * 5) * 10) / 10);
+          const windDir = (240 + d * 18 + Math.sin(h * 0.2) * 12) % 360;
+          const clouds = Math.min(100, Math.max(0, Math.round(c.clouds + Math.cos(h * 0.3 + d) * 10)));
+          const isSnow = Boolean(c.snow && temp <= 1.2 && (d === 0 || d === 2) && h >= 14);
+          const isRain = Boolean(c.rain && (d === 1 || d === 3) && h >= 7 && h <= 20);
+          const precip = isSnow ? 0.4 : isRain ? 0.8 : 0;
+          hourly.push({
+            index:d*24+h, dayIndex:d, dayLabel:dt.label, hour:h, temp, feels:Math.round((temp - wind*0.1)*10)/10,
+            humidity:Math.min(98, Math.max(20, Math.round(c.hum - diurn*8))),
+            pressure:Math.round(1014 + Math.sin(d*0.9 + h*0.05)*7),
+            clouds, wind, windDir, precip, code: isSnow ? 71 : isRain ? 61 : code,
+            visibility: (code === 45 || isSnow) ? 4500 : 14000, uv: (h > 8 && h < 16) ? Math.max(1, Math.round(5 - clouds/25)) : 0
+          });
+        }
+      }
+      return { city:preset.city, country:preset.country, landmark:preset.landmark, hourly, daily, isLive:false, localHourNow: 12.0 };
+    }
+
+    const state = {
+      viewMode: 'photo', // 'photo' | '3d'
+      activePreset: PRESETS[0],
+      weather: buildOfflineForecast(PRESETS[0]),
+      currentHourFloat: 12.0,
+      userScrubbed: false,
+      isPlaying: false,
+      playSpeed: 1,
+      unit: 'C',
+      lensDrops: true,
+      gentleMotion: true,
+      sandboxMode: false,
+      photos: [], // [{ url, title, artist, isBlob }]
+      photoIndex: 0,
+      activePhotoLayer: 'a',
+      photoLoaded: false,
+      requestId: 0,
+      sandbox: { condition:'partly', temp:-2, time:17.5, clouds:60, wind:28, hum:72, haze:20 }
+    };
+
+    const fmtT = (c, u = true) => `${Math.round(state.unit === 'C' ? c : c*9/5+32)}°${u ? state.unit : ''}`;
+
+    function getCurrentWeather() {
+      if (state.sandboxMode) {
+        const sb = state.sandbox;
+        const map = { clear:0, partly:2, overcast:3, fog:45, drizzle:51, rain:63, heavyrain:65, storm:95, snow:73, blizzard:75 };
+        const code = map[sb.condition] ?? 2;
+        const precip = (sb.condition==='blizzard'||sb.condition==='heavyrain'||sb.condition==='storm') ? 8 : (sb.condition==='rain'||sb.condition==='snow') ? 3 : sb.condition==='drizzle' ? 0.8 : 0;
+        return {
+          dayIndex:-1, dayLabel:'Sandbox', hour:sb.time, temp:sb.temp, feels:sb.temp - sb.wind*0.12,
+          humidity:sb.hum, pressure:sb.condition==='storm'?995:1015, clouds:sb.clouds, wind:sb.wind,
+          windDir:250, precip, code, visibility:sb.condition==='fog'?1200:Math.max(1500, 16000 - sb.haze*140),
+          uv:(sb.time>8&&sb.time<17)?3:0, haze:sb.haze/100, type:sb.condition
+        };
+      }
+      const arr = state.weather.hourly;
+      const idx = Math.max(0, Math.min(arr.length - 1.0001, state.currentHourFloat));
+      const i0 = Math.floor(idx), i1 = Math.min(arr.length - 1, i0 + 1), f = idx - i0;
+      const a = arr[i0], b = arr[i1], lerp = (x,y) => x + (y-x)*f;
+      const dA = ((b.windDir - a.windDir + 540) % 360) - 180;
+      return {
+        dayIndex:a.dayIndex, dayLabel:a.dayLabel, hour:a.hour + f,
+        temp:lerp(a.temp,b.temp), feels:lerp(a.feels,b.feels),
+        humidity:Math.round(lerp(a.humidity,b.humidity)), pressure:Math.round(lerp(a.pressure,b.pressure)),
+        clouds:lerp(a.clouds,b.clouds), wind:lerp(a.wind,b.wind), windDir:(a.windDir+dA*f+360)%360,
+        precip:lerp(a.precip,b.precip), code:a.code, visibility:Math.round(lerp(a.visibility,b.visibility)),
+        uv:a.uv, haze: a.code===45?0.75:Math.max(0, (a.humidity-60)/120), type:wmoInfo(a.code).type
+      };
+    }
+
+    // =========================================================================
+    // 3. FREE KEYLESS WIKIMEDIA COMMONS & WIKIPEDIA PHOTO FETCHER
+    // =========================================================================
+    async function fetchJsonTimeout(url, ms = 6500) {
+      const ctrl = new AbortController();
+      const id = setTimeout(() => ctrl.abort(), ms);
+      try {
+        const res = await fetch(url, { signal: ctrl.signal });
+        clearTimeout(id);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return await res.json();
+      } catch (e) { clearTimeout(id); throw e; }
+    }
+
+    async function fetchLandmarkPhotos(preset, reqId) {
+      const statusEl = document.getElementById('ui-photo-status');
+      statusEl.textContent = 'Fetching photos…';
+      // Revoke any previous custom blob URLs
+      state.photos.forEach(p => { if (p.isBlob) URL.revokeObjectURL(p.url); });
+      state.photos = [];
+      state.photoIndex = 0;
+
+      const results = [];
+      const seen = new Set();
+
+      // 1. Primary: Wikimedia Commons API (high-res landscape photos)
+      try {
+        const q = encodeURIComponent(preset.query || `${preset.landmark} ${preset.city}`);
+        const url = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrlimit=18&gsrsearch=${q}&prop=imageinfo&iiprop=url|size|mime|extmetadata&iiurlwidth=1920&format=json&origin=*`;
+        const data = await fetchJsonTimeout(url, 6500);
+        if (reqId !== state.requestId) return;
+        const pages = data?.query?.pages ? Object.values(data.query.pages) : [];
+        for (const p of pages) {
+          const title = p.title || '';
+          if (EXCLUDE_TITLE_RE.test(title)) continue;
+          const info = p.imageinfo?.[0];
+          if (!info) continue;
+          if (!['image/jpeg','image/png'].includes(info.mime)) continue;
+          const w = info.width || 0, h = info.height || 1;
+          const ratio = w / h;
+          if (w < 1000 || ratio < 1.25 || ratio > 2.4) continue;
+          const imgUrl = info.thumburl || info.url;
+          if (!imgUrl || seen.has(imgUrl)) continue;
+          seen.add(imgUrl);
+          const artistRaw = info.extmetadata?.Artist?.value || 'Wikimedia Commons';
+          const artist = artistRaw.replace(/<[^>]*>/g, '').trim().slice(0, 48);
+          results.push({ url: imgUrl, title: title.replace(/^File:/,''), artist });
+        }
+      } catch {}
+
+      if (reqId !== state.requestId) return;
+
+      // 2. Fallback: Wikipedia REST API Summary
+      if (results.length === 0 && preset.wiki) {
+        try {
+          const wTitle = encodeURIComponent(preset.wiki.replace(/\s+/g, '_'));
+          const wUrl = `https://en.wikipedia.org/api/rest_v1/page/summary/${wTitle}`;
+          const sum = await fetchJsonTimeout(wUrl, 5000);
+          if (reqId !== state.requestId) return;
+          const imgUrl = sum?.originalimage?.source || sum?.thumbnail?.source;
+          if (imgUrl && !seen.has(imgUrl)) {
+            results.push({ url: imgUrl, title: sum.title || preset.landmark, artist: 'Wikipedia Commons' });
+          }
+        } catch {}
+      }
+
+      if (reqId !== state.requestId) return;
+
+      if (results.length > 0) {
+        state.photos = results;
+        state.photoIndex = 0;
+        displayPhotoAtIndex(0, reqId);
+      } else {
+        state.photoLoaded = false;
+        statusEl.textContent = '3D Fallback Active';
+        document.getElementById('ui-photo-credit').textContent = 'Offline / No photo found — showing Full 3D Scene';
+        updateModeVisuals();
+      }
+    }
+
+    function displayPhotoAtIndex(idx, reqId = state.requestId) {
+      if (!state.photos.length) return;
+      const item = state.photos[idx];
+      const nextKey = state.activePhotoLayer === 'a' ? 'b' : 'a';
+      const nextEl = document.getElementById(`photo-${nextKey}`);
+      const prevEl = document.getElementById(`photo-${state.activePhotoLayer}`);
+      const statusEl = document.getElementById('ui-photo-status');
+      statusEl.textContent = `Loading ${idx + 1}/${state.photos.length}…`;
+
+      const pre = new Image();
+      pre.onload = () => {
+        if (reqId !== state.requestId) return;
+        nextEl.src = item.url;
+        nextEl.alt = `${state.activePreset.landmark} — ${item.title}`;
+        nextEl.classList.add('active');
+        prevEl.classList.remove('active');
+        state.activePhotoLayer = nextKey;
+        state.photoLoaded = true;
+        statusEl.textContent = `Angle ${idx + 1} / ${state.photos.length}`;
+        document.getElementById('ui-photo-credit').textContent = `Photo: ${item.artist} (Wikimedia) · Weather: Open-Meteo`;
+        updateModeVisuals();
+      };
+      pre.onerror = () => {
+        if (reqId !== state.requestId) return;
+        if (state.photos.length > 1 && idx + 1 < state.photos.length) {
+          displayPhotoAtIndex(idx + 1, reqId);
+        } else {
+          state.photoLoaded = false;
+          statusEl.textContent = '3D Fallback';
+          updateModeVisuals();
+        }
+      };
+      pre.src = item.url;
+    }
+
+    // Live Open-Meteo Weather Fetch
+    async function loadLiveWeather(lat, lon, meta, reqId) {
+      try {
+        const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&hourly=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,cloud_cover,surface_pressure,wind_speed_10m,wind_direction_10m,visibility,uv_index&daily=weather_code,temperature_2m_max,temperature_2m_min&forecast_days=5&timezone=auto`;
+        const data = await fetchJsonTimeout(url, 6000);
+        if (reqId !== state.requestId) return;
+        if (!data?.hourly || !data?.daily) throw new Error('Bad payload');
+
+        const wk = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'], mo = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+        const daily = data.daily.time.map((ds, i) => {
+          const [y,m,d] = ds.split('-').map(Number), dt = new Date(y, m-1, d);
+          return { date:ds, sd:wk[dt.getDay()], sdate:`${mo[dt.getMonth()]} ${d}`, label:`${wk[dt.getDay()]}, ${mo[dt.getMonth()]} ${d}`, high:Math.round(data.daily.temperature_2m_max[i]??10), low:Math.round(data.daily.temperature_2m_min[i]??0), code:data.daily.weather_code[i]??0 };
+        });
+        const hourly = data.hourly.time.map((_, i) => {
+          const di = Math.min(4, Math.floor(i/24));
+          return {
+            index:i, dayIndex:di, dayLabel:daily[di].label, hour:i%24,
+            temp:data.hourly.temperature_2m[i]??5, feels:data.hourly.apparent_temperature[i]??3,
+            humidity:data.hourly.relative_humidity_2m[i]??65, pressure:Math.round(data.hourly.surface_pressure[i]??1013),
+            clouds:data.hourly.cloud_cover[i]??50, wind:data.hourly.wind_speed_10m[i]??12,
+            windDir:data.hourly.wind_direction_10m[i]??250, precip:data.hourly.precipitation[i]??0,
+            code:data.hourly.weather_code[i]??0, visibility:data.hourly.visibility[i]??14000, uv:Math.round(data.hourly.uv_index[i]??0)
+          };
+        });
+
+        // Compute current local hour at this landmark using utc_offset_seconds
+        const offsetSec = data.utc_offset_seconds ?? 0;
+        const nowUtcSec = Date.now() / 1000;
+        const localDate = new Date((nowUtcSec + offsetSec) * 1000);
+        const localHourNow = localDate.getUTCHours() + localDate.getUTCMinutes() / 60;
+
+        state.weather = { city:meta.city, country:meta.country, landmark:meta.landmark, hourly, daily, isLive:true, localHourNow };
+        if (!state.userScrubbed) {
+          state.currentHourFloat = localHourNow;
+          document.getElementById('timeline-scrubber').value = localHourNow;
+        }
+
+        const pill = document.getElementById('ui-source-pill');
+        pill.className = 'text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-200 border border-emerald-400/30 whitespace-nowrap';
+        pill.textContent = 'Live';
+        buildDayCards();
+        updateUI();
+      } catch {
+        if (reqId !== state.requestId) return;
+        const pill = document.getElementById('ui-source-pill');
+        pill.className = 'text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-200 border border-amber-400/30 whitespace-nowrap';
+        pill.textContent = 'Offline';
+      }
+    }
+
+    // =========================================================================
+    // 4. WEB AUDIO PROCEDURAL SOUNDSCAPE (WIND, RAIN, DISTANCE-DELAYED THUNDER)
+    // =========================================================================
+    const audio = {
+      ctx:null, windGain:null, windFilter:null, rainGain:null, on:false, ready:false,
+      init() {
+        if (this.ready) return;
+        const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+        this.ctx = new AC();
+        const len = this.ctx.sampleRate * 2, buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+        const out = buf.getChannelData(0);
+        let b0=0,b1=0,b2=0;
+        for (let i=0;i<len;i++){ const w=Math.random()*2-1; b0=0.997*b0+w*0.029; b1=0.985*b1+w*0.032; b2=0.95*b2+w*0.048; out[i]=(b0+b1+b2+w*0.02)*1.4; }
+        const ws = this.ctx.createBufferSource(); ws.buffer = buf; ws.loop = true;
+        this.windFilter = this.ctx.createBiquadFilter(); this.windFilter.type = 'lowpass'; this.windFilter.frequency.value = 300;
+        this.windGain = this.ctx.createGain(); this.windGain.gain.value = 0;
+        ws.connect(this.windFilter).connect(this.windGain).connect(this.ctx.destination); ws.start();
+
+        const rs = this.ctx.createBufferSource(); rs.buffer = buf; rs.loop = true;
+        const rf = this.ctx.createBiquadFilter(); rf.type = 'bandpass'; rf.frequency.value = 1900; rf.Q.value = 0.65;
+        this.rainGain = this.ctx.createGain(); this.rainGain.gain.value = 0;
+        rs.connect(rf).connect(this.rainGain).connect(this.ctx.destination); rs.start();
+        this.ready = true;
+      },
+      update(w) {
+        if (!this.ready || !this.ctx) return;
+        const t = this.ctx.currentTime;
+        if (!this.on) { this.windGain.gain.setTargetAtTime(0, t, 0.25); this.rainGain.gain.setTargetAtTime(0, t, 0.25); return; }
+        if (this.ctx.state === 'suspended') this.ctx.resume();
+        const isRain = ['drizzle','rain','heavyrain','storm'].includes(w.type);
+        const wn = Math.min(1, w.wind / 85);
+        this.windFilter.frequency.setTargetAtTime(160 + wn * 680, t, 0.2);
+        this.windGain.gain.setTargetAtTime(0.02 + wn * 0.22, t, 0.25);
+        this.rainGain.gain.setTargetAtTime(isRain ? Math.min(0.22, 0.06 + w.precip * 0.025) : 0, t, 0.3);
+      },
+      thunder(delaySec = 0.6) {
+        if (!this.ready || !this.ctx || !this.on) return;
+        setTimeout(() => {
+          if (!this.on || !this.ctx) return;
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator(), g = this.ctx.createGain(), f = this.ctx.createBiquadFilter();
+          osc.type = 'sawtooth'; osc.frequency.setValueAtTime(56, now); osc.frequency.exponentialRampToValueAtTime(24, now + 1.5);
+          f.type = 'lowpass'; f.frequency.value = 115;
+          g.gain.setValueAtTime(0.001, now); g.gain.linearRampToValueAtTime(0.18, now + 0.09); g.gain.exponentialRampToValueAtTime(0.001, now + 1.7);
+          osc.connect(f).connect(g).connect(this.ctx.destination); osc.start(now); osc.stop(now + 1.75);
+        }, delaySec * 1000);
+      }
+    };
+
+    // =========================================================================
+    // 5. 2D ATMOSPHERIC CANVAS (CLOUDS, GOD RAYS, NIGHT SKY, FOG, LIGHTNING)
+    // =========================================================================
+    const atmoCanvas = document.getElementById('atmo-canvas');
+    const atmoCtx = atmoCanvas.getContext('2d');
+    const lensCanvas = document.getElementById('lens-canvas');
+    const lensCtx = lensCanvas.getContext('2d');
+
+    function resizeCanvases() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      atmoCanvas.width = window.innerWidth * dpr; atmoCanvas.height = window.innerHeight * dpr;
+      atmoCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      lensCanvas.width = window.innerWidth * dpr; lensCanvas.height = window.innerHeight * dpr;
+      lensCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    resizeCanvases();
+
+    const pStars = Array.from({ length: 140 }, () => ({ x: Math.random(), y: Math.random() * 0.55, r: 0.5 + Math.random() * 1.4, ph: Math.random() * 6.28 }));
+    const pClouds = Array.from({ length: 14 }, () => ({ x: Math.random() * 1.4 - 0.2, y: Math.random() * 0.34, s: 0.14 + Math.random() * 0.2, spd: 0.004 + Math.random() * 0.008 }));
+    const drops = Array.from({ length: 42 }, () => ({ x: Math.random(), y: Math.random(), r: 2 + Math.random() * 4.5, spd: 0.015 + Math.random() * 0.045, w: Math.random() * 6 }));
+    let activeBolt = null, flashAlpha = 0;
+
+    function spawnBolt() {
+      const W = window.innerWidth, H = window.innerHeight;
+      let x = W * (0.2 + Math.random() * 0.6), y = 0;
+      const segs = [];
+      for (let i = 0; i < 11; i++) {
+        const nx = x + (Math.random() - 0.5) * 75, ny = y + H * (0.055 + Math.random() * 0.045);
+        segs.push([x, y, nx, ny, 3.2 - i * 0.22]);
+        if (Math.random() < 0.35) segs.push([nx, ny, nx + (Math.random()-0.5)*110, ny + H*0.08, 1.3]);
+        x = nx; y = ny;
+      }
+      activeBolt = { segs, life: 1.0 };
+      flashAlpha = 0.72;
+      audio.thunder(0.2 + Math.random() * 0.9);
+    }
+
+    function renderAtmoAndLens(w, dt, elapsed) {
+      const W = window.innerWidth, H = window.innerHeight;
+      atmoCtx.clearRect(0, 0, W, H);
+      lensCtx.clearRect(0, 0, W, H);
+
+      const sunProg = (w.hour - 6.5) / 11.5;
+      const sunElev = Math.sin(sunProg * Math.PI);
+      const cf = w.clouds / 100;
+      const isNight = sunElev < 0.06;
+      const isStorm = w.type === 'storm';
+
+      if (state.viewMode === 'photo' && state.photoLoaded) {
+        const bright = isNight ? 0.52 : (0.98 - cf * 0.22 - (isStorm ? 0.2 : 0) + Math.max(0, sunElev) * 0.08);
+        const sat = isNight ? 0.85 : (1.06 - cf * 0.34 - (isStorm ? 0.25 : 0));
+        const contrast = isStorm ? 1.18 : 1.05;
+        const activeImg = document.getElementById(`photo-${state.activePhotoLayer}`);
+        activeImg.style.filter = `brightness(${bright.toFixed(2)}) saturate(${sat.toFixed(2)}) contrast(${contrast.toFixed(2)})`;
+
+        const tint = document.getElementById('photo-tint-overlay');
+        if (sunElev > -0.08 && sunElev < 0.28) {
+          tint.style.background = 'linear-gradient(180deg, rgba(255,140,60,0.28) 0%, rgba(255,110,80,0.22) 55%, rgba(60,30,80,0.18) 100%)';
+          tint.style.opacity = '0.9';
+        } else if (isNight) {
+          tint.style.background = 'linear-gradient(180deg, rgba(20,45,105,0.42) 0%, rgba(12,24,58,0.28) 100%)';
+          tint.style.opacity = '0.9';
+        } else if (cf > 0.65) {
+          tint.style.background = 'rgba(100,120,145,0.26)';
+          tint.style.opacity = '0.8';
+        } else {
+          tint.style.opacity = '0';
+        }
+        document.getElementById('photo-night-overlay').style.opacity = isNight ? '0.68' : '0';
+
+        if (isNight && cf < 0.78) {
+          const starOp = (1 - cf) * 0.8;
+          pStars.forEach(s => {
+            atmoCtx.fillStyle = `rgba(255,255,255,${(starOp * (0.45 + 0.55*Math.sin(elapsed*2.4 + s.ph))).toFixed(2)})`;
+            atmoCtx.beginPath(); atmoCtx.arc(s.x * W, s.y * H, s.r, 0, 6.28); atmoCtx.fill();
+          });
+          const mx = W * 0.76, my = H * 0.18;
+          const mg = atmoCtx.createRadialGradient(mx, my, 8, mx, my, 72);
+          mg.addColorStop(0, 'rgba(235,245,255,0.92)'); mg.addColorStop(0.25, 'rgba(190,220,255,0.32)'); mg.addColorStop(1, 'rgba(150,200,255,0)');
+          atmoCtx.fillStyle = mg; atmoCtx.beginPath(); atmoCtx.arc(mx, my, 72, 0, 6.28); atmoCtx.fill();
+        }
+
+        if (!isNight && cf < 0.68) {
+          const sx = W * (0.18 + Math.max(0, Math.min(1, sunProg)) * 0.64);
+          const sy = H * (0.42 - Math.max(0, sunElev) * 0.3);
+          const sg = atmoCtx.createRadialGradient(sx, sy, 6, sx, sy, 220);
+          sg.addColorStop(0, `rgba(255,245,215,${(0.55*(1-cf)).toFixed(2)})`);
+          sg.addColorStop(0.35, `rgba(255,215,150,${(0.22*(1-cf)).toFixed(2)})`);
+          sg.addColorStop(1, 'rgba(255,200,120,0)');
+          atmoCtx.fillStyle = sg; atmoCtx.beginPath(); atmoCtx.arc(sx, sy, 220, 0, 6.28); atmoCtx.fill();
+        }
+
+        if (cf > 0.12) {
+          const windMul = 1 + w.wind / 25;
+          const dark = isStorm ? 32 : isNight ? 28 : 225;
+          pClouds.forEach(c => {
+            c.x += c.spd * windMul * dt; if (c.x > 1.25) c.x = -0.25;
+            const cx = c.x * W, cy = c.y * H, cr = c.s * W * 0.55;
+            const cg = atmoCtx.createRadialGradient(cx, cy, cr*0.1, cx, cy, cr);
+            const alpha = Math.min(0.45, cf * (isStorm ? 0.5 : 0.32));
+            cg.addColorStop(0, `rgba(${dark},${dark+6},${dark+16},${alpha.toFixed(2)})`);
+            cg.addColorStop(1, `rgba(${dark},${dark+6},${dark+16},0)`);
+            atmoCtx.fillStyle = cg; atmoCtx.beginPath(); atmoCtx.ellipse(cx, cy, cr, cr*0.36, 0, 0, 6.28); atmoCtx.fill();
+          });
+        }
+
+        const fogOp = Math.min(0.65, w.haze * 0.55 + (w.type==='fog'?0.45:0));
+        if (fogOp > 0.05) {
+          const fg = atmoCtx.createLinearGradient(0, H * 0.52, 0, H);
+          fg.addColorStop(0, 'rgba(200,215,230,0)');
+          fg.addColorStop(1, `rgba(${isNight?'20,30,48':'210,222,235'},${fogOp.toFixed(2)})`);
+          atmoCtx.fillStyle = fg; atmoCtx.fillRect(0, H*0.52, W, H*0.48);
+        }
+      } else {
+        document.getElementById('photo-tint-overlay').style.opacity = '0';
+        document.getElementById('photo-night-overlay').style.opacity = '0';
+      }
+
+      if (isStorm && Math.random() < 0.011) spawnBolt();
+      if (activeBolt && activeBolt.life > 0) {
+        activeBolt.life -= dt * 3.8;
+        atmoCtx.strokeStyle = `rgba(225,245,255,${Math.max(0, activeBolt.life).toFixed(2)})`;
+        atmoCtx.lineCap = 'round';
+        activeBolt.segs.forEach(([x1,y1,x2,y2,lw]) => {
+          atmoCtx.lineWidth = lw; atmoCtx.beginPath(); atmoCtx.moveTo(x1,y1); atmoCtx.lineTo(x2,y2); atmoCtx.stroke();
+        });
+      }
+      flashAlpha = Math.max(0, flashAlpha - dt * 3.2);
+      document.getElementById('photo-lightning-flash').style.opacity = flashAlpha.toFixed(2);
+
+      document.getElementById('frost-vignette').style.opacity = w.temp <= -4 ? Math.min(0.85, (-4 - w.temp) / 14).toFixed(2) : '0';
+      document.getElementById('heat-shimmer').style.opacity = (w.temp >= 28 && cf < 0.5) ? Math.min(0.85, (w.temp - 28) / 12).toFixed(2) : '0';
+
+      const isRaining = ['drizzle','rain','heavyrain','storm'].includes(w.type);
+      if (state.lensDrops && isRaining) {
+        const dropCount = w.type === 'drizzle' ? 16 : w.type === 'rain' ? 30 : 42;
+        for (let i = 0; i < dropCount; i++) {
+          const d = drops[i];
+          d.y += d.spd * (1 + w.wind * 0.012) * dt;
+          if (d.y > 1.08) { d.y = -0.05; d.x = Math.random(); }
+          const dx = d.x * W + Math.sin(elapsed + d.w) * 1.2, dy = d.y * H;
+          const rg = lensCtx.createRadialGradient(dx - d.r*0.3, dy - d.r*0.3, d.r*0.1, dx, dy, d.r);
+          rg.addColorStop(0, 'rgba(255,255,255,0.72)');
+          rg.addColorStop(0.55, 'rgba(180,220,255,0.16)');
+          rg.addColorStop(1, 'rgba(255,255,255,0.42)');
+          lensCtx.fillStyle = rg;
+          lensCtx.beginPath(); lensCtx.ellipse(dx, dy, d.r*0.85, d.r*1.15, 0, 0, 6.28); lensCtx.fill();
+        }
+      }
+    }
+
+    // =========================================================================
+    // 6. THREE.JS ULTRA PBR SCENE + TRANSPARENT 3D WEATHER OVERLAY
+    // =========================================================================
+    const sceneContainer = document.getElementById('scene-container');
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0x1e2c44, 0.006);
+
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.2, 360);
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+    renderer.setClearColor(0x000000, 0);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.1;
+    sceneContainer.appendChild(renderer.domElement);
+
+    const worldGroup = new THREE.Group();
+    scene.add(worldGroup);
+
+    const skyUniforms = {
+      uTopColor: { value: new THREE.Color(0x1a4f8f) },
+      uMidColor: { value: new THREE.Color(0x6ea9dc) },
+      uBottomColor: { value: new THREE.Color(0xcde2f5) }
+    };
+    worldGroup.add(new THREE.Mesh(
+      new THREE.SphereGeometry(160, 28, 18),
+      new THREE.ShaderMaterial({
+        uniforms: skyUniforms, side: THREE.BackSide, depthWrite: false, fog: false,
+        vertexShader: `varying vec3 vWp; void main(){ vec4 wp = modelMatrix*vec4(position,1.0); vWp=wp.xyz; gl_Position=projectionMatrix*viewMatrix*wp; }`,
+        fragmentShader: `uniform vec3 uTopColor,uMidColor,uBottomColor; varying vec3 vWp; void main(){ float h=clamp(normalize(vWp).y,-0.2,1.0); vec3 c=mix(uBottomColor,uMidColor,smoothstep(-0.08,0.28,h)); c=mix(c,uTopColor,smoothstep(0.22,0.85,h)); gl_FragColor=vec4(c,1.0); }`
+      })
+    ));
+
+    // 3D Starfield for night sky in Full 3D Mode
+    const starCount3D = 420, starArr3D = new Float32Array(starCount3D * 3);
+    for (let i = 0; i < starCount3D; i++) {
+      const theta = Math.random() * Math.PI * 2;
+      const phi = Math.acos(0.15 + Math.random() * 0.85);
+      const r = 138;
+      starArr3D[i*3] = r * Math.sin(phi) * Math.cos(theta);
+      starArr3D[i*3+1] = r * Math.cos(phi);
+      starArr3D[i*3+2] = r * Math.sin(phi) * Math.sin(theta);
+    }
+    const starGeo3D = new THREE.BufferGeometry();
+    starGeo3D.setAttribute('position', new THREE.BufferAttribute(starArr3D, 3));
+    const starMat3D = new THREE.PointsMaterial({ size: 0.9, color: 0xe2e8f0, transparent: true, opacity: 0, depthWrite: false, fog: false });
+    worldGroup.add(new THREE.Points(starGeo3D, starMat3D));
+
+    const hemiLight = new THREE.HemisphereLight(0xc2dcf5, 0x3b4440, 0.78); worldGroup.add(hemiLight);
+    const sunLight = new THREE.DirectionalLight(0xfff3d8, 1.35);
+    sunLight.position.set(28, 42, 22); sunLight.castShadow = true;
+    sunLight.shadow.mapSize.set(2048, 2048);
+    sunLight.shadow.camera.left = -38; sunLight.shadow.camera.right = 38;
+    sunLight.shadow.camera.top = 38; sunLight.shadow.camera.bottom = -38;
+    worldGroup.add(sunLight);
+
+    const groundMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.85, metalness: 0.05 });
+    const ground = new THREE.Mesh(new THREE.CylinderGeometry(36, 32, 2.2, 48), groundMat);
+    ground.position.y = -1.1; ground.receiveShadow = true; worldGroup.add(ground);
+
+    const waterMat = new THREE.MeshStandardMaterial({ color: 0x0f4c6e, roughness: 0.12, metalness: 0.75, transparent: true, opacity: 0.92 });
+    const waterMesh = new THREE.Mesh(new THREE.CircleGeometry(140, 48).rotateX(-Math.PI/2), waterMat);
+    waterMesh.position.y = -0.35; waterMesh.receiveShadow = true; worldGroup.add(waterMesh);
+
+    const landmarkRoot = new THREE.Group();
+    worldGroup.add(landmarkRoot);
+
+    function box(w,h,d,m,x=0,y=0,z=0){ const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m); o.position.set(x,y,z); o.castShadow=true; o.receiveShadow=true; return o; }
+    function cyl(rt,rb,h,s,m,x=0,y=0,z=0){ const o=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,s),m); o.position.set(x,y,z); o.castShadow=true; o.receiveShadow=true; return o; }
+    function cone(r,h,s,m,x=0,y=0,z=0){ const o=new THREE.Mesh(new THREE.ConeGeometry(r,h,s),m); o.position.set(x,y,z); o.castShadow=true; o.receiveShadow=true; return o; }
+    function sphere(r,ws,hs,m,x=0,y=0,z=0){ const o=new THREE.Mesh(new THREE.SphereGeometry(r,ws,hs),m); o.position.set(x,y,z); o.castShadow=true; o.receiveShadow=true; return o; }
+
+    function buildLandmark3D(id) {
+      while (landmarkRoot.children.length) landmarkRoot.remove(landmarkRoot.children[0]);
+      const g = new THREE.Group();
+      const white = new THREE.MeshStandardMaterial({ color:0xf1f5f9, roughness:0.42 });
+      const stone = new THREE.MeshStandardMaterial({ color:0xd6cfc2, roughness:0.78 });
+      const dark = new THREE.MeshStandardMaterial({ color:0x1e293b, roughness:0.55, metalness:0.35 });
+      const glass = new THREE.MeshStandardMaterial({ color:0x38bdf8, roughness:0.15, metalness:0.8 });
+      const warm = new THREE.MeshStandardMaterial({ color:0xfde68a, emissive:0xf59e0b, emissiveIntensity:0.5 });
+
+      if (id === 'paris') {
+        const iron = new THREE.MeshStandardMaterial({ color:0x8b6f4e, roughness:0.5, metalness:0.5 });
+        [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([sx,sz])=>{ const l=box(1.2,13,1.2,iron,sx*3.2,5.8,sz*3.2); l.rotation.z=sx*0.26; l.rotation.x=-sz*0.26; g.add(l); });
+        g.add(box(7.8,0.9,7.8,warm,0,6.2,0), box(4.8,0.85,4.8,warm,0,11.4,0));
+        g.add(cyl(0.55,2.0,14,4,iron,0,18.8,0)).rotation.y = Math.PI/4;
+        g.add(cyl(0.14,0.4,5.5,8,iron,0,28.4,0));
+      } else if (id === 'toronto') {
+        g.add(cyl(0.85,2.1,20,12,white,0,10,0), cyl(2.8,2.5,1.8,24,dark,0,17.5,0), cyl(2.9,2.9,0.5,24,warm,0,17.4,0), cyl(0.18,0.45,7.5,8,white,0,26.2,0));
+      } else if (id === 'dubai') {
+        [[3.4,10],[2.8,16],[2.2,21],[1.6,26],[1.05,30],[0.55,34],[0.15,38]].forEach(([r,h],i)=>g.add(cyl(r*0.86,r,h,3,glass,Math.cos(i*0.5)*0.2,h/2,Math.sin(i*0.5)*0.2)));
+      } else if (id === 'cairo') {
+        const sd = new THREE.MeshStandardMaterial({ color:0xd6a562, roughness:0.9, flatShading:true });
+        g.add(cone(8.5,11.5,4,sd,0,5.75,-2)).rotation.y=Math.PI/4;
+        g.add(cone(6.8,9.2,4,sd,-12,4.6,-7)).rotation.y=Math.PI/4;
+        g.add(cone(4.2,5.8,4,sd,11,2.9,-4)).rotation.y=Math.PI/4;
+      } else if (id === 'oshawa') {
+        g.add(box(13,4.2,6.2,stone,-4.5,2.1,-2), box(13.6,0.9,6.8,dark,-4.5,4.6,-2));
+        for(let i=0;i<6;i++) g.add(cyl(0.28,0.32,3.8,10,white,-8.2+i*1.5,1.9,1.25));
+        for(let i=0;i<5;i++) g.add(box(1.1,1.5,0.15,warm,-7.8+i*1.65,2.2,1.12));
+        g.add(box(12,0.6,2.4,dark,10,0.3,4), cyl(0.85,1.55,8.8,16,white,13.5,4.8,4), cyl(1.05,1.05,0.9,12,warm,13.5,9.6,4));
+      } else if (id === 'nyc') {
+        const copper = new THREE.MeshStandardMaterial({ color:0x6ba898, roughness:0.55, metalness:0.2 });
+        g.add(cyl(5.2,6.2,2.4,10,stone,0,1.2,0), box(5.5,6.5,5.5,stone,0,5.5,0));
+        g.add(cyl(1.4,2.1,7.5,12,copper,0,12.5,0), sphere(0.95,12,10,copper,0,17.0,0));
+        const arm = cyl(0.28,0.35,4.5,8,copper,1.5,17.5,0); arm.rotation.z = -0.35; g.add(arm);
+        g.add(sphere(0.55,10,10,warm,2.3,19.8,0));
+      } else if (id === 'sf') {
+        const intlOrange = new THREE.MeshStandardMaterial({ color:0xc04028, roughness:0.5, metalness:0.4 });
+        g.add(box(38,0.7,3.2,dark,0,5.0,0));
+        [-10, 10].forEach(tx => {
+          g.add(box(1.2,16,1.2,intlOrange,tx,8,-1.2), box(1.2,16,1.2,intlOrange,tx,8,1.2));
+          g.add(box(1.0,1.0,3.2,intlOrange,tx,15.2,0), box(1.0,0.8,3.2,intlOrange,tx,10.5,0));
+        });
+      } else if (id === 'london') {
+        const gold = new THREE.MeshStandardMaterial({ color:0xd4a853, roughness:0.45, metalness:0.35 });
+        g.add(box(14,4.2,6.5,stone,-5,2.1,-1), box(14.4,1.2,6.9,dark,-5,4.8,-1));
+        g.add(box(3.4,15,3.4,stone,5,7.5,0), box(3.7,2.4,3.7,warm,5,13.5,0), cone(2.5,5.5,4,dark,5,17.4,0).translateX(0));
+        g.children[g.children.length-1].rotation.y = Math.PI/4;
+        g.add(cyl(0.15,0.25,2.2,8,gold,5,21.0,0));
+      } else if (id === 'rome') {
+        for (let tier=0; tier<3; tier++) {
+          const r = 9.5 - tier*0.25;
+          const ring = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 2.6, 24, 1, true), stone);
+          ring.position.y = 1.3 + tier*2.6; ring.castShadow = true; ring.receiveShadow = true;
+          g.add(ring);
+        }
+        g.add(cyl(7.2,7.2,0.5,24,dark,0,0.25,0));
+      } else if (id === 'agra') {
+        g.add(box(16,1.4,16,white,0,0.7,0), box(9.5,5.2,9.5,white,0,4.0,0));
+        g.add(sphere(3.6,20,16,white,0,8.2,0), cone(0.3,2.5,8,warm,0,12.5,0));
+        [[-6.5,-6.5],[6.5,-6.5],[-6.5,6.5],[6.5,6.5]].forEach(([mx,mz]) => {
+          g.add(cyl(0.45,0.65,9.5,12,white,mx,5.8,mz), sphere(0.55,10,8,white,mx,10.8,mz));
+        });
+      } else if (id === 'sydney') {
+        [[0,0,1.1],[-5,1,0.9],[5,-1,0.85]].forEach(([sx,sz,sc]) => {
+          const s1 = cone(4.2*sc, 7.5*sc, 12, white, sx, 3.6*sc, sz); s1.rotation.z = -0.35; s1.scale.z = 0.55; g.add(s1);
+          const s2 = cone(3.2*sc, 5.8*sc, 12, white, sx+2.2, 2.8*sc, sz+1.2); s2.rotation.z = 0.3; s2.scale.z = 0.55; g.add(s2);
+        });
+      } else if (id === 'zermatt') {
+        const rock = new THREE.MeshStandardMaterial({ color:0x475569, roughness:0.9, flatShading:true });
+        const snowCap = new THREE.MeshStandardMaterial({ color:0xf8fafc, roughness:0.65, flatShading:true });
+        g.add(cone(14,22,5,rock,0,11,-2), cone(6.5,10.2,5,snowCap,0,17.0,-2));
+        g.add(cone(10,13,5,rock,-11,6.5,-6), cone(9,11,5,rock,10,5.5,-5));
+      } else if (id === 'seattle') {
+        g.add(cyl(0.8,2.2,18,6,white,0,9,0), cyl(4.8,4.2,1.6,24,glass,0,18.2,0), cyl(3.2,4.8,0.8,24,white,0,19.4,0), cyl(0.12,0.35,6.5,8,white,0,22.8,0));
+      } else if (id === 'tokyo') {
+        const red = new THREE.MeshStandardMaterial({ color:0xdc2626, roughness:0.45, metalness:0.3 });
+        g.add(cone(4.5,14,4,red,0,7,0)).rotation.y = Math.PI/4;
+        g.add(box(2.4,1.2,2.4,warm,0,11,0), cyl(0.25,0.6,11,8,red,0,19,0));
+      } else {
+        [[-9,13,3.8],[-3.5,21,4.4],[3,16,3.8],[9,11,4.2]].forEach(([x,h,w],i)=>{
+          g.add(box(w,h,w,dark,x,h/2,-2), box(w*0.84,h*0.88,w+0.08,i%2===0?warm:glass,x,h/2,-2));
+        });
+      }
+      landmarkRoot.add(g);
+    }
+
+    // Soft radial sprite texture for snowflakes
+    function createSnowTexture() {
+      const c = document.createElement('canvas'); c.width = 32; c.height = 32;
+      const ctx = c.getContext('2d');
+      const grad = ctx.createRadialGradient(16, 16, 1, 16, 16, 15);
+      grad.addColorStop(0, 'rgba(255,255,255,1)');
+      grad.addColorStop(0.45, 'rgba(235,248,255,0.75)');
+      grad.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = grad; ctx.fillRect(0, 0, 32, 32);
+      const tex = new THREE.CanvasTexture(c);
+      return tex;
+    }
+
+    const snowCount = 2200, snowArr = new Float32Array(snowCount * 3);
+    for (let i=0;i<snowCount;i++){ snowArr[i*3]=(Math.random()-0.5)*70; snowArr[i*3+1]=Math.random()*30; snowArr[i*3+2]=(Math.random()-0.5)*70; }
+    const snowGeo = new THREE.BufferGeometry(); snowGeo.setAttribute('position', new THREE.BufferAttribute(snowArr, 3));
+    const snowMat = new THREE.PointsMaterial({ size:0.46, map:createSnowTexture(), color:0xffffff, transparent:true, opacity:0, depthWrite:false, blending:THREE.AdditiveBlending });
+    scene.add(new THREE.Points(snowGeo, snowMat));
+
+    const rainCount = 2200, rainArr = new Float32Array(rainCount * 6);
+    for (let i=0;i<rainCount;i++){
+      const x=(Math.random()-0.5)*68, y=Math.random()*30, z=(Math.random()-0.5)*68;
+      rainArr[i*6]=x; rainArr[i*6+1]=y; rainArr[i*6+2]=z; rainArr[i*6+3]=x; rainArr[i*6+4]=y-1.4; rainArr[i*6+5]=z;
+    }
+    const rainGeo = new THREE.BufferGeometry(); rainGeo.setAttribute('position', new THREE.BufferAttribute(rainArr, 3));
+    const rainMat = new THREE.LineBasicMaterial({ color:0xcbe8ff, transparent:true, opacity:0 });
+    scene.add(new THREE.LineSegments(rainGeo, rainMat));
+
+    // =========================================================================
+    // 7. POINTER PARALLAX + ORBIT CAMERA + UI CONTROLS
+    // =========================================================================
+    const ptr = { x:0, y:0, tx:0, ty:0, zoom:1.0, tZoom:1.0, dragging:false, lx:0, ly:0 };
+    const camCtrl = { yaw:0.42, pitch:0.24, radius:34, lookY:4.5, tYaw:0.42, tPitch:0.24, tRadius:34 };
+
+    sceneContainer.addEventListener('pointerdown', (e) => { ptr.dragging=true; ptr.lx=e.clientX; ptr.ly=e.clientY; });
+    window.addEventListener('pointermove', (e) => {
+      ptr.tx = (e.clientX / window.innerWidth - 0.5) * 2;
+      ptr.ty = (e.clientY / window.innerHeight - 0.5) * 2;
+      if (!ptr.dragging) return;
+      camCtrl.tYaw -= (e.clientX - ptr.lx) * 0.006;
+      camCtrl.tPitch = Math.max(0.08, Math.min(1.2, camCtrl.tPitch + (e.clientY - ptr.ly) * 0.005));
+      ptr.lx = e.clientX; ptr.ly = e.clientY;
+    });
+    window.addEventListener('pointerup', () => { ptr.dragging = false; });
+    sceneContainer.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      if (state.viewMode === 'photo') ptr.tZoom = Math.max(1.0, Math.min(1.25, ptr.tZoom - e.deltaY * 0.0004));
+      else camCtrl.tRadius = Math.max(16, Math.min(70, camCtrl.tRadius + e.deltaY * 0.03));
+    }, { passive:false });
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      resizeCanvases();
+    });
+
+    function syncURLParams() {
+      try {
+        const url = new URL(window.location.href);
+        if (state.activePreset.id && state.activePreset.id !== 'generic') {
+          url.searchParams.set('city', state.activePreset.id);
+        } else {
+          url.searchParams.delete('city');
+        }
+        url.searchParams.set('mode', state.viewMode);
+        url.searchParams.set('unit', state.unit);
+        window.history.replaceState({}, '', url);
+      } catch {}
+    }
+
+    function updateModeVisuals() {
+      const photoOn = state.viewMode === 'photo';
+      document.getElementById('mode-photo-btn').className = photoOn
+        ? 'rounded-lg py-1.5 text-[11px] font-semibold bg-sky-500/35 text-white border border-sky-400/50 transition'
+        : 'rounded-lg py-1.5 text-[11px] font-semibold text-slate-300 hover:text-white border border-transparent transition';
+      document.getElementById('mode-3d-btn').className = !photoOn
+        ? 'rounded-lg py-1.5 text-[11px] font-semibold bg-sky-500/35 text-white border border-sky-400/50 transition'
+        : 'rounded-lg py-1.5 text-[11px] font-semibold text-slate-300 hover:text-white border border-transparent transition';
+      document.getElementById('photo-controls-row').classList.toggle('hidden', !photoOn);
+      worldGroup.visible = !photoOn || !state.photoLoaded;
+      document.getElementById('photo-stage').style.opacity = (photoOn && state.photoLoaded) ? '1' : '0';
+      syncURLParams();
+    }
+
+    const countrySelect = document.getElementById('country-select');
+    const citySelect = document.getElementById('city-select');
+    const countries = [...new Set(PRESETS.map(p => p.country))].sort();
+
+    function populateCountries(selectedCountry = 'Canada') {
+      countrySelect.innerHTML = `<option value="ALL">All Countries (${countries.length})</option>` + countries.map(c => `<option value="${c}">${c}</option>`).join('');
+      countrySelect.value = selectedCountry;
+    }
+    function populateCities(filter) {
+      if (filter === 'ALL') {
+        citySelect.innerHTML = countries.map(c => `<optgroup label="${c}">` + PRESETS.filter(p=>p.country===c).map(p=>`<option value="${p.id}">${p.city} — ${p.landmark}</option>`).join('') + `</optgroup>`).join('');
+      } else {
+        citySelect.innerHTML = PRESETS.filter(p=>p.country===filter).map(p=>`<option value="${p.id}">${p.city} — ${p.landmark}</option>`).join('');
+      }
+    }
+
+    function selectCity(preset) {
+      const reqId = ++state.requestId;
+      state.activePreset = preset;
+      state.userScrubbed = false;
+      state.photoLoaded = false;
+      state.weather = buildOfflineForecast(preset);
+      state.sandboxMode = false; syncSandboxUI();
+      buildLandmark3D(preset.id);
+      if (preset.cam) { camCtrl.tYaw = preset.cam.yaw; camCtrl.tPitch = preset.cam.pitch; camCtrl.tRadius = preset.cam.radius; camCtrl.lookY = preset.cam.lookY; }
+      updateModeVisuals();
+      buildDayCards(); updateUI();
+      fetchLandmarkPhotos(preset, reqId);
+      loadLiveWeather(preset.lat, preset.lon, preset, reqId);
+    }
+
+    countrySelect.addEventListener('change', () => {
+      populateCities(countrySelect.value);
+      const p = PRESETS.find(x => x.id === citySelect.value);
+      if (p) selectCity(p);
+    });
+    citySelect.addEventListener('change', () => {
+      const p = PRESETS.find(x => x.id === citySelect.value);
+      if (p) selectCity(p);
+    });
+
+    // Mobile left panel collapse
+    const leftBody = document.getElementById('left-panel-body');
+    document.getElementById('btn-collapse-left').addEventListener('click', (e) => {
+      const hidden = leftBody.classList.toggle('hidden');
+      e.currentTarget.textContent = hidden ? '▸' : '▾';
+    });
+
+    // Global Search via Open-Meteo Geocoding
+    let sTimer = null;
+    const sInput = document.getElementById('city-search-input'), sDrop = document.getElementById('city-search-dropdown');
+    sInput.addEventListener('input', () => {
+      clearTimeout(sTimer);
+      const q = sInput.value.trim(); if (q.length < 2) { sDrop.classList.add('hidden'); return; }
+      sTimer = setTimeout(async () => {
+        try {
+          const data = await fetchJsonTimeout(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=6&language=en&format=json`, 4500);
+          sDrop.innerHTML = (data.results||[]).map(r => `
+            <button class="w-full text-left px-3 py-2 text-xs hover:bg-white/10 border-b border-white/5 last:border-0 flex flex-col"
+              data-lat="${r.latitude}" data-lon="${r.longitude}" data-city="${r.name}" data-country="${r.country||'World'}">
+              <span class="font-medium text-white">${r.name}</span>
+              <span class="text-[10px] text-slate-400">${[r.admin1, r.country].filter(Boolean).join(', ')}</span>
+            </button>`).join('') || `<div class="px-3 py-2 text-xs text-slate-400">No cities found</div>`;
+          sDrop.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+            sDrop.classList.add('hidden'); sInput.value = '';
+            const cName = b.dataset.city, coName = b.dataset.country;
+            selectCity({
+              id:'generic', country:coName, city:cName, landmark:`${cName} Landmark`, wiki:cName, query:`${cName} ${coName} skyline landmark`,
+              lat:Number(b.dataset.lat), lon:Number(b.dataset.lon), biome:'plaza', cam:{yaw:0.45,pitch:0.24,radius:38,lookY:5.5},
+              climate:{low:8,high:16,wind:14,hum:60,clouds:40,precip:20,code:2}
+            });
+          }));
+          sDrop.classList.remove('hidden');
+        } catch {
+          sDrop.innerHTML = `<div class="px-3 py-2 text-xs text-amber-200">Offline mode — search unavailable</div>`;
+          sDrop.classList.remove('hidden');
+        }
+      }, 300);
+    });
+    document.addEventListener('click', (e) => { if (!sInput.contains(e.target) && !sDrop.contains(e.target)) sDrop.classList.add('hidden'); });
+
+    // Geolocation ("Near Me")
+    document.getElementById('btn-geolocate').addEventListener('click', () => {
+      if (!navigator.geolocation) { showToast('Geolocation not supported'); return; }
+      showToast('Locating…');
+      navigator.geolocation.getCurrentPosition(async (pos) => {
+        const lat = pos.coords.latitude, lon = pos.coords.longitude;
+        let city = 'Your Location', country = 'Local';
+        try {
+          const rev = await fetchJsonTimeout(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}`, 4000);
+          city = rev.address?.city || rev.address?.town || rev.address?.village || city;
+          country = rev.address?.country || country;
+        } catch {}
+        selectCity({
+          id:'generic', country, city, landmark:`${city} Skyline`, wiki:city, query:`${city} ${country} skyline landmark`,
+          lat, lon, biome:'plaza', cam:{yaw:0.45,pitch:0.24,radius:38,lookY:5.5},
+          climate:{low:10,high:18,wind:14,hum:60,clouds:40,precip:20,code:2}
+        });
+        showToast(`Loaded weather for ${city}`);
+      }, () => showToast('Location permission denied'));
+    });
+
+    // Share Link
+    document.getElementById('btn-share').addEventListener('click', async () => {
+      syncURLParams();
+      try {
+        await navigator.clipboard.writeText(window.location.href);
+        showToast('Shareable link copied!');
+      } catch {
+        showToast('Copy URL from address bar');
+      }
+    });
+
+    // Custom Photo Upload
+    document.getElementById('upload-photo-input').addEventListener('change', (e) => {
+      const f = e.target.files?.[0]; if (!f) return;
+      const url = URL.createObjectURL(f);
+      state.photos.unshift({ url, title:f.name, artist:'Custom Upload', isBlob: true });
+      state.photoIndex = 0; state.viewMode = 'photo';
+      displayPhotoAtIndex(0);
+      e.target.value = '';
+      showToast('Custom photo loaded');
+    });
+
+    document.getElementById('btn-photo-prev').addEventListener('click', () => {
+      if (!state.photos.length) return;
+      state.photoIndex = (state.photoIndex - 1 + state.photos.length) % state.photos.length;
+      displayPhotoAtIndex(state.photoIndex);
+    });
+    document.getElementById('btn-photo-next').addEventListener('click', () => {
+      if (!state.photos.length) return;
+      state.photoIndex = (state.photoIndex + 1) % state.photos.length;
+      displayPhotoAtIndex(state.photoIndex);
+    });
+
+    // Mode Switcher & Toolbar Buttons
+    document.getElementById('mode-photo-btn').addEventListener('click', () => { state.viewMode = 'photo'; updateModeVisuals(); });
+    document.getElementById('mode-3d-btn').addEventListener('click', () => { state.viewMode = '3d'; updateModeVisuals(); });
+    document.getElementById('btn-reset-view').addEventListener('click', () => { ptr.tZoom = 1; ptr.tx = 0; ptr.ty = 0; const c = state.activePreset.cam; if (c) { camCtrl.tYaw = c.yaw; camCtrl.tPitch = c.pitch; camCtrl.tRadius = c.radius; } });
+    document.getElementById('btn-now').addEventListener('click', () => {
+      state.sandboxMode = false; state.userScrubbed = false; syncSandboxUI();
+      state.currentHourFloat = state.weather.localHourNow ?? 12.0;
+      document.getElementById('timeline-scrubber').value = state.currentHourFloat;
+      updateUI();
+    });
+    document.getElementById('btn-audio').addEventListener('click', () => {
+      audio.on = !audio.on; if (audio.on) audio.init();
+      document.getElementById('icon-audio-off').classList.toggle('hidden', audio.on);
+      document.getElementById('icon-audio-on').classList.toggle('hidden', !audio.on);
+      audio.update(getCurrentWeather());
+      showToast(audio.on ? 'Weather soundscape on' : 'Soundscape muted');
+    });
+    document.getElementById('btn-unit').addEventListener('click', (e) => {
+      state.unit = state.unit==='C'?'F':'C';
+      e.currentTarget.textContent = `°${state.unit}`;
+      document.getElementById('sb-temp-val').textContent = fmtT(state.sandbox.temp);
+      buildDayCards(); updateUI(); syncURLParams();
+    });
+    document.getElementById('btn-lens').addEventListener('click', (e) => { state.lensDrops = !state.lensDrops; e.currentTarget.classList.toggle('bg-sky-500/25', state.lensDrops); });
+    document.getElementById('btn-motion').addEventListener('click', (e) => { state.gentleMotion = !state.gentleMotion; e.currentTarget.classList.toggle('bg-sky-500/25', state.gentleMotion); });
+    document.getElementById('btn-hide-hud').addEventListener('click', () => document.body.classList.add('hud-hidden'));
+    document.getElementById('hud-restore-btn').addEventListener('click', () => document.body.classList.remove('hud-hidden'));
+
+    // Keyboard shortcuts
+    window.addEventListener('keydown', (e) => {
+      if (['INPUT','SELECT','TEXTAREA'].includes(document.activeElement.tagName)) return;
+      const k = e.key.toLowerCase();
+      if (k === 'h') document.body.classList.toggle('hud-hidden');
+      else if (k === 'm') { state.viewMode = state.viewMode === 'photo' ? '3d' : 'photo'; updateModeVisuals(); }
+      else if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
+      else if (e.key === 'ArrowRight') { state.sandboxMode = false; state.userScrubbed = true; syncSandboxUI(); state.currentHourFloat = Math.min(119, state.currentHourFloat + 1); document.getElementById('timeline-scrubber').value = state.currentHourFloat; updateUI(); }
+      else if (e.key === 'ArrowLeft') { state.sandboxMode = false; state.userScrubbed = true; syncSandboxUI(); state.currentHourFloat = Math.max(0, state.currentHourFloat - 1); document.getElementById('timeline-scrubber').value = state.currentHourFloat; updateUI(); }
+    });
+
+    // Drawer & Sandbox
+    const drawer = document.getElementById('sandbox-drawer');
+    document.getElementById('btn-drawer').addEventListener('click', () => drawer.classList.toggle('hidden'));
+    document.getElementById('btn-close-drawer').addEventListener('click', () => drawer.classList.add('hidden'));
+    function syncSandboxUI() {
+      const sb = state.sandboxMode;
+      document.getElementById('tab-live').className = !sb ? 'rounded py-1 text-[10px] font-semibold bg-emerald-500/30 text-emerald-100' : 'rounded py-1 text-[10px] font-semibold text-slate-300';
+      document.getElementById('tab-sandbox').className = sb ? 'rounded py-1 text-[10px] font-semibold bg-amber-500/30 text-amber-100' : 'rounded py-1 text-[10px] font-semibold text-slate-300';
+      document.getElementById('mode-dot').className = sb ? 'w-2 h-2 rounded-full bg-amber-400' : 'w-2 h-2 rounded-full bg-emerald-400';
+      const ctrls = document.getElementById('sandbox-controls');
+      ctrls.classList.toggle('opacity-60', !sb); ctrls.classList.toggle('pointer-events-none', !sb);
+    }
+    function syncSandboxFromLive() {
+      const prev = state.sandboxMode;
+      state.sandboxMode = false;
+      const w = getCurrentWeather();
+      state.sandboxMode = prev;
+      const typeMap = { clear:'clear', partly:'partly', cloud:'overcast', fog:'fog', drizzle:'drizzle', rain:'rain', heavyrain:'heavyrain', storm:'storm', snow:'snow', blizzard:'blizzard' };
+      state.sandbox.condition = typeMap[w.type] || 'partly';
+      state.sandbox.temp = Math.round(w.temp * 2) / 2;
+      state.sandbox.time = Math.round(w.hour * 10) / 10;
+      state.sandbox.clouds = Math.round(w.clouds);
+      state.sandbox.wind = Math.round(w.wind);
+      state.sandbox.hum = Math.round(w.humidity);
+      state.sandbox.haze = Math.round((w.haze || 0) * 100);
+      document.getElementById('sb-condition').value = state.sandbox.condition;
+      document.getElementById('sb-temp').value = state.sandbox.temp;
+      document.getElementById('sb-temp-val').textContent = fmtT(state.sandbox.temp);
+      document.getElementById('sb-time').value = state.sandbox.time;
+      document.getElementById('sb-time-val').textContent = `${String(Math.floor(state.sandbox.time)).padStart(2,'0')}:${String(Math.floor((state.sandbox.time%1)*60)).padStart(2,'0')}`;
+      document.getElementById('sb-cloud').value = state.sandbox.clouds;
+      document.getElementById('sb-cloud-val').textContent = `${state.sandbox.clouds}%`;
+      document.getElementById('sb-wind').value = state.sandbox.wind;
+      document.getElementById('sb-wind-val').textContent = `${state.sandbox.wind} km/h`;
+      document.getElementById('sb-hum').value = state.sandbox.hum;
+      document.getElementById('sb-hum-val').textContent = `${state.sandbox.hum}%`;
+      document.getElementById('sb-haze').value = state.sandbox.haze;
+      document.getElementById('sb-haze-val').textContent = `${state.sandbox.haze}%`;
+    }
+    document.getElementById('tab-live').addEventListener('click', () => { state.sandboxMode = false; syncSandboxUI(); updateUI(); });
+    document.getElementById('tab-sandbox').addEventListener('click', () => { syncSandboxFromLive(); state.sandboxMode = true; syncSandboxUI(); updateUI(); });
+    document.getElementById('btn-sync-sb').addEventListener('click', () => { syncSandboxFromLive(); updateUI(); });
+
+    const bindSB = (id, key, fmt) => {
+      const el = document.getElementById(id), lbl = document.getElementById(id+'-val');
+      el.addEventListener('input', () => { state.sandbox[key] = el.tagName==='SELECT' ? el.value : Number(el.value); if (lbl) lbl.textContent = fmt(state.sandbox[key]); updateUI(); });
+    };
+    bindSB('sb-condition', 'condition', ()=>'');
+    bindSB('sb-temp', 'temp', v=>fmtT(v));
+    bindSB('sb-time', 'time', v=>`${String(Math.floor(v)).padStart(2,'0')}:${String(Math.floor((v%1)*60)).padStart(2,'0')}`);
+    bindSB('sb-cloud', 'clouds', v=>`${v}%`);
+    bindSB('sb-wind', 'wind', v=>`${v} km/h`);
+    bindSB('sb-hum', 'hum', v=>`${v}%`);
+    bindSB('sb-haze', 'haze', v=>`${v}%`);
+
+    // Timeline & Day Cards
+    function buildDayCards() {
+      const wrap = document.getElementById('day-cards-container'); wrap.innerHTML = '';
+      state.weather.daily.forEach((d, i) => {
+        const info = wmoInfo(d.code);
+        const b = document.createElement('button');
+        b.dataset.day = i;
+        b.className = 'day-card text-left rounded-xl p-1.5 sm:p-2 bg-white/5 hover:bg-white/15 border border-white/10 transition flex flex-col';
+        b.innerHTML = `
+          <div class="flex items-center justify-between"><span class="text-[11px] font-semibold">${d.sd}</span><span class="text-xs">${info.icon}</span></div>
+          <div class="text-[10px] text-slate-400 hidden sm:block">${d.sdate}</div>
+          <div class="text-[11px] font-semibold tabular mt-0.5">${fmtT(d.high,false)} <span class="text-slate-400 font-normal">${fmtT(d.low,false)}</span></div>
+        `;
+        b.addEventListener('click', () => { state.sandboxMode=false; state.userScrubbed=true; syncSandboxUI(); state.currentHourFloat=i*24+12; document.getElementById('timeline-scrubber').value=state.currentHourFloat; updateUI(); });
+        wrap.appendChild(b);
+      });
+    }
+    function togglePlay() {
+      state.isPlaying = !state.isPlaying;
+      if (state.isPlaying) state.userScrubbed = true;
+      document.getElementById('icon-play').classList.toggle('hidden', state.isPlaying);
+      document.getElementById('icon-pause').classList.toggle('hidden', !state.isPlaying);
+    }
+    document.getElementById('btn-play').addEventListener('click', togglePlay);
+    document.querySelectorAll('.speed-btn').forEach(b => b.addEventListener('click', () => {
+      state.playSpeed = Number(b.dataset.speed);
+      document.querySelectorAll('.speed-btn').forEach(x => x.className = 'speed-btn px-2 py-1 text-[10px] font-semibold rounded-lg text-slate-300 hover:text-white');
+      b.className = 'speed-btn px-2 py-1 text-[10px] font-semibold rounded-lg bg-white/15 text-white';
+    }));
+    document.getElementById('timeline-scrubber').addEventListener('input', (e) => { state.sandboxMode=false; state.userScrubbed=true; syncSandboxUI(); state.currentHourFloat=Number(e.target.value); updateUI(); });
+
+    function updateUI() {
+      const w = getCurrentWeather(), info = wmoInfo(w.code);
+      const hh = Math.floor(w.hour)%24, mm = Math.floor((w.hour-Math.floor(w.hour))*60);
+      const timeStr = `${String(hh).padStart(2,'0')}:${String(mm).padStart(2,'0')}`;
+      const tempStr = fmtT(w.temp);
+
+      document.getElementById('ui-local-time').textContent = timeStr;
+      document.getElementById('ui-date-label').textContent = w.dayLabel;
+      document.getElementById('ui-temp').textContent = tempStr;
+      document.getElementById('ui-cond-icon').textContent = info.icon;
+      document.getElementById('ui-condition').textContent = info.label;
+      document.getElementById('ui-feels').textContent = fmtT(w.feels);
+      document.getElementById('ui-wind').textContent = Math.round(w.wind);
+      document.getElementById('ui-wind-dir').textContent = `${degToCompass(w.windDir)} km/h`;
+      document.getElementById('ui-wind-arrow').style.transform = `rotate(${w.windDir+180}deg)`;
+      document.getElementById('ui-humidity').textContent = `${w.humidity}%`;
+      document.getElementById('ui-uv').textContent = w.uv;
+      document.getElementById('ui-vis').textContent = `${(w.visibility/1000).toFixed(1)} km`;
+      document.getElementById('ui-pressure').textContent = `${w.pressure} hPa`;
+
+      // Mobile compact telemetry sync
+      document.getElementById('ui-mobile-icon').textContent = info.icon;
+      document.getElementById('ui-mobile-temp').textContent = tempStr;
+      document.getElementById('ui-mobile-time').textContent = timeStr;
+
+      document.querySelectorAll('.day-card').forEach(c => {
+        const active = !state.sandboxMode && Number(c.dataset.day) === w.dayIndex;
+        c.className = active
+          ? 'day-card text-left rounded-xl p-1.5 sm:p-2 bg-sky-500/25 border border-sky-400/50 transition flex flex-col'
+          : 'day-card text-left rounded-xl p-1.5 sm:p-2 bg-white/5 hover:bg-white/15 border border-white/10 transition flex flex-col';
+      });
+      audio.update(w);
+    }
+
+    // =========================================================================
+    // 8. MAIN ANIMATION LOOP
+    // =========================================================================
+    const clock = new THREE.Clock();
+    let uiTick = 0;
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, clock.getDelta());
+      const elapsed = clock.elapsedTime;
+
+      if (state.isPlaying && !state.sandboxMode) {
+        state.currentHourFloat = (state.currentHourFloat + dt * state.playSpeed) % 119.9;
+        document.getElementById('timeline-scrubber').value = state.currentHourFloat;
+        uiTick += dt; if (uiTick > 0.16) { uiTick = 0; updateUI(); }
+      }
+
+      const w = getCurrentWeather();
+
+      ptr.x += (ptr.tx - ptr.x) * 0.06;
+      ptr.y += (ptr.ty - ptr.y) * 0.06;
+      ptr.zoom += (ptr.tZoom - ptr.zoom) * 0.08;
+      if (state.viewMode === 'photo' && state.photoLoaded) {
+        const driftX = state.gentleMotion ? Math.sin(elapsed * 0.22) * 14 : 0;
+        const driftY = state.gentleMotion ? Math.cos(elapsed * 0.17) * 7 : 0;
+        const activeImg = document.getElementById(`photo-${state.activePhotoLayer}`);
+        activeImg.style.transform = `translate3d(${(-ptr.x * 22 + driftX).toFixed(1)}px, ${(-ptr.y * 14 + driftY).toFixed(1)}px, 0) scale(${ptr.zoom.toFixed(3)})`;
+      }
+
+      camCtrl.yaw += (camCtrl.tYaw - camCtrl.yaw) * 0.08;
+      camCtrl.pitch += (camCtrl.tPitch - camCtrl.pitch) * 0.08;
+      camCtrl.radius += (camCtrl.tRadius - camCtrl.radius) * 0.08;
+      camera.position.set(
+        camCtrl.radius * Math.cos(camCtrl.pitch) * Math.sin(camCtrl.yaw),
+        camCtrl.lookY + camCtrl.radius * Math.sin(camCtrl.pitch),
+        camCtrl.radius * Math.cos(camCtrl.pitch) * Math.cos(camCtrl.yaw)
+      );
+      camera.lookAt(0, camCtrl.lookY, 0);
+
+      const sunElev = Math.sin(((w.hour - 6.5) / 11.5) * Math.PI);
+      const cf = w.clouds / 100;
+      if (sunElev > 0.25) {
+        skyUniforms.uTopColor.value.set(cf>0.7?0x3b4c5e:0x1a4f8f);
+        skyUniforms.uMidColor.value.set(cf>0.7?0x64748b:0x6ea9dc);
+        skyUniforms.uBottomColor.value.set(0xcde2f5);
+        starMat3D.opacity = 0;
+      } else if (sunElev > -0.1) {
+        skyUniforms.uTopColor.value.set(0x1e2948);
+        skyUniforms.uMidColor.value.set(0x8c5362);
+        skyUniforms.uBottomColor.value.set(0xe09665);
+        starMat3D.opacity = Math.max(0, (0.05 - sunElev) * 3) * (1 - cf * 0.8);
+      } else {
+        skyUniforms.uTopColor.value.set(0x060b16);
+        skyUniforms.uMidColor.value.set(0x0f1a2e);
+        skyUniforms.uBottomColor.value.set(0x1c2c46);
+        starMat3D.opacity = Math.max(0, 0.85 * (1 - cf * 0.85));
+      }
+      sunLight.intensity = sunElev < 0.08 ? 0.42 : (0.6 + sunElev * 1.1) * (1 - cf * 0.45);
+      scene.fog.density = 0.005 + (w.haze || 0) * 0.015 + (w.type === 'fog' ? 0.025 : 0);
+
+      const isSnow = ['snow','blizzard'].includes(w.type);
+      const isRain = ['drizzle','rain','heavyrain','storm'].includes(w.type);
+      const wRad = ((w.windDir + 180) * Math.PI) / 180, wx = Math.sin(wRad), wz = Math.cos(wRad);
+
+      snowMat.opacity = isSnow ? (w.type==='blizzard' ? 0.92 : 0.78) : Math.max(0, snowMat.opacity - dt * 1.8);
+      if (snowMat.opacity > 0.01) {
+        const sp = w.type === 'blizzard' ? 4.8 : 2.1;
+        for (let i=0;i<snowCount;i++){
+          snowArr[i*3+1] -= sp * dt;
+          snowArr[i*3] += (wx*w.wind*0.09 + Math.sin(elapsed*1.5+i)*0.35) * dt;
+          snowArr[i*3+2] += (wz*w.wind*0.09) * dt;
+          if (snowArr[i*3+1] < -2) { snowArr[i*3+1]=30; snowArr[i*3]=(Math.random()-0.5)*70; snowArr[i*3+2]=(Math.random()-0.5)*70; }
+        }
+        snowGeo.attributes.position.needsUpdate = true;
+      }
+
+      rainMat.opacity = isRain ? (w.type==='drizzle' ? 0.28 : 0.58) : Math.max(0, rainMat.opacity - dt * 2.2);
+      if (rainMat.opacity > 0.01) {
+        const fall = (w.type==='heavyrain'||w.type==='storm') ? 34 : 24;
+        for (let i=0;i<rainCount;i++){
+          let x=rainArr[i*6]+wx*w.wind*0.12*dt, y=rainArr[i*6+1]-fall*dt, z=rainArr[i*6+2]+wz*w.wind*0.12*dt;
+          if (y < -2) { y=30; x=(Math.random()-0.5)*68; z=(Math.random()-0.5)*68; }
+          rainArr[i*6]=x; rainArr[i*6+1]=y; rainArr[i*6+2]=z;
+          rainArr[i*6+3]=x+wx*0.35; rainArr[i*6+4]=y-1.45; rainArr[i*6+5]=z+wz*0.35;
+        }
+        rainGeo.attributes.position.needsUpdate = true;
+      }
+
+      renderAtmoAndLens(w, dt, elapsed);
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('load', () => {
+      const params = new URLSearchParams(window.location.search);
+      const qCity = params.get('city');
+      const qMode = params.get('mode');
+      const qUnit = params.get('unit');
+
+      if (qMode === '3d' || qMode === 'photo') state.viewMode = qMode;
+      if (qUnit === 'F' || qUnit === 'C') {
+        state.unit = qUnit;
+        document.getElementById('btn-unit').textContent = `°${qUnit}`;
+      }
+
+      const initialPreset = PRESETS.find(p => p.id === qCity) || PRESETS[0];
+      populateCountries(initialPreset.country);
+      populateCities(initialPreset.country);
+      citySelect.value = initialPreset.id;
+      selectCity(initialPreset);
+      animate();
+    });
+  })();
+  </script>
+</body>
+</html>
