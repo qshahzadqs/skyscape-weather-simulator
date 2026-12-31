@@ -265,11 +265,11 @@
       <!-- Action Toolbar + Mobile Compact Telemetry -->
       <div class="flex items-center justify-between sm:justify-end gap-1.5 w-full sm:w-auto">
         <!-- Mobile Compact Telemetry Pill -->
-        <div class="flex sm:hidden items-center gap-2 glass rounded-xl px-2.5 py-1.5 text-xs">
-          <span id="ui-mobile-icon" class="text-sm leading-none">☁️</span>
-          <span id="ui-mobile-temp" class="font-semibold tabular">-1°C</span>
+        <div class="flex sm:hidden items-center gap-2.5 glass rounded-xl px-3 py-1.5">
+          <span id="ui-mobile-icon" class="text-lg leading-none">☁️</span>
+          <span id="ui-mobile-temp" class="text-2xl font-light tracking-tight tabular leading-none text-white">-1°C</span>
           <span class="text-white/30">·</span>
-          <span id="ui-mobile-time" class="text-[11px] text-slate-300 tabular">12:00</span>
+          <span id="ui-mobile-time" class="text-xs text-slate-300 tabular">12:00</span>
         </div>
 
         <div class="flex items-center gap-1 flex-wrap justify-end">
@@ -294,22 +294,22 @@
       </div>
 
       <!-- Desktop Telemetry Card -->
-      <div class="hidden sm:block glass rounded-2xl p-3 w-64">
+      <div class="hidden sm:block glass rounded-2xl p-3.5 w-72">
         <div class="flex items-start justify-between gap-2">
           <div>
-            <div class="flex items-baseline gap-1.5">
-              <span id="ui-temp" class="text-3xl font-light tracking-tight tabular leading-none">-1°C</span>
-              <span id="ui-cond-icon" class="text-lg">☁️</span>
+            <div class="flex items-baseline gap-2">
+              <span id="ui-temp" class="text-5xl sm:text-6xl font-extralight tracking-tighter tabular leading-none text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.45)]">-1°C</span>
+              <span id="ui-cond-icon" class="text-2xl leading-none">☁️</span>
             </div>
-            <div id="ui-condition" class="text-xs font-medium text-sky-200 mt-1">Mostly Cloudy</div>
+            <div id="ui-condition" class="text-xs font-medium text-sky-200 mt-1.5">Mostly Cloudy</div>
           </div>
-          <div class="text-right tabular">
+          <div class="text-right tabular pt-0.5">
             <div class="flex items-center justify-end gap-1">
               <span id="ui-local-time" class="text-xs font-semibold text-white">12:00</span>
               <button id="btn-now" title="Jump to current local time" class="text-[9px] px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-200 hover:bg-sky-500/35 border border-sky-400/30 transition">Now</button>
             </div>
             <div id="ui-date-label" class="text-[10px] text-slate-300 mt-0.5">Today</div>
-            <div class="text-[10px] text-slate-400">Feels <span id="ui-feels">-5°C</span></div>
+            <div class="text-xs text-slate-200 font-medium mt-1">Feels <span id="ui-feels" class="font-semibold text-white">-5°C</span></div>
           </div>
         </div>
         <div class="grid grid-cols-3 gap-1.5 mt-2.5 pt-2 border-t border-white/10 text-[10px]">
@@ -1419,7 +1419,7 @@
         b.innerHTML = `
           <div class="flex items-center justify-between"><span class="text-[11px] font-semibold">${d.sd}</span><span class="text-xs">${info.icon}</span></div>
           <div class="text-[10px] text-slate-400 hidden sm:block">${d.sdate}</div>
-          <div class="text-[11px] font-semibold tabular mt-0.5">${fmtT(d.high,false)} <span class="text-slate-400 font-normal">${fmtT(d.low,false)}</span></div>
+          <div class="text-xs sm:text-sm font-semibold tabular mt-0.5">${fmtT(d.high,false)} <span class="text-slate-400 font-normal text-[11px] sm:text-xs">${fmtT(d.low,false)}</span></div>
         `;
         b.addEventListener('click', () => { state.sandboxMode=false; state.userScrubbed=true; syncSandboxUI(); state.currentHourFloat=i*24+12; document.getElementById('timeline-scrubber').value=state.currentHourFloat; updateUI(); });
         wrap.appendChild(b);
