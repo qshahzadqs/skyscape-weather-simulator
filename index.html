@@ -1129,12 +1129,9 @@
 
     function updateModeVisuals() {
       const photoOn = state.viewMode === 'photo';
-      document.getElementById('mode-photo-btn').className = photoOn
-        ? 'rounded-lg py-1.5 text-[11px] font-semibold bg-sky-500/35 text-white border border-sky-400/50 transition'
-        : 'rounded-lg py-1.5 text-[11px] font-semibold text-slate-300 hover:text-white border border-transparent transition';
-      document.getElementById('mode-3d-btn').className = !photoOn
-        ? 'rounded-lg py-1.5 text-[11px] font-semibold bg-sky-500/35 text-white border border-sky-400/50 transition'
-        : 'rounded-lg py-1.5 text-[11px] font-semibold text-slate-300 hover:text-white border border-transparent transition';
+      const btn = document.getElementById('btn-toggle-mode');
+      btn.textContent = photoOn ? '3D' : 'Photo';
+      btn.title = photoOn ? 'Switch to Full 3D Scene (M)' : 'Switch to Real Photo + 3D (M)';
       document.getElementById('photo-controls-row').classList.toggle('hidden', !photoOn);
       worldGroup.visible = !photoOn || !state.photoLoaded;
       document.getElementById('photo-stage').style.opacity = (photoOn && state.photoLoaded) ? '1' : '0';
@@ -1143,6 +1140,7 @@
 
     const countrySelect = document.getElementById('country-select');
     const citySelect = document.getElementById('city-select');
+    const locPopover = document.getElementById('location-popover');
     const countries = [...new Set(PRESETS.map(p => p.country))].sort();
 
     function populateCountries(selectedCountry = 'Canada') {
@@ -1164,6 +1162,8 @@
       state.photoLoaded = false;
       state.weather = buildOfflineForecast(preset);
       state.sandboxMode = false; syncSandboxUI();
+      document.getElementById('ui-location-title').textContent = `${preset.city} · ${preset.landmark}`;
+      locPopover.classList.add('hidden');
       buildLandmark3D(preset.id);
       if (preset.cam) { camCtrl.tYaw = preset.cam.yaw; camCtrl.tPitch = preset.cam.pitch; camCtrl.tRadius = preset.cam.radius; camCtrl.lookY = preset.cam.lookY; }
       updateModeVisuals();
@@ -1182,11 +1182,16 @@
       if (p) selectCity(p);
     });
 
-    // Mobile left panel collapse
-    const leftBody = document.getElementById('left-panel-body');
-    document.getElementById('btn-collapse-left').addEventListener('click', (e) => {
-      const hidden = leftBody.classList.toggle('hidden');
-      e.currentTarget.textContent = hidden ? '▸' : '▾';
+    // Location Picker Popover
+    document.getElementById('btn-location-picker').addEventListener('click', (e) => {
+      e.stopPropagation();
+      locPopover.classList.toggle('hidden');
+    });
+    document.getElementById('btn-close-location').addEventListener('click', () => locPopover.classList.add('hidden'));
+    document.addEventListener('click', (e) => {
+      if (!locPopover.contains(e.target) && !document.getElementById('btn-location-picker').contains(e.target)) {
+        locPopover.classList.add('hidden');
+      }
     });
 
     // Global Search via Open-Meteo Geocoding
